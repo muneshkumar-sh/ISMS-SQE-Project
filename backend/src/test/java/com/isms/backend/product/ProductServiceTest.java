@@ -171,6 +171,41 @@ class ProductServiceTest {
     }
 
     @Test
+    void shouldThrowExceptionWhenUpdatingProductWithAnotherProductsSku() {
+
+        // Arrange: Create an existing product.
+        Product existingProduct = new Product();
+        existingProduct.setSku("SKU-101");
+        existingProduct.setName("Keyboard");
+        existingProduct.setPrice(new BigDecimal("1000.00"));
+        existingProduct.setQuantity(5);
+        existingProduct.setLowStockThreshold(2);
+
+        // Arrange: Request an update using another product's SKU.
+        UpdateProductRequest request = new UpdateProductRequest();
+        request.setSku("SKU-102");
+        request.setName("Updated Keyboard");
+        request.setPrice(new BigDecimal("1500.00"));
+        request.setQuantity(10);
+        request.setLowStockThreshold(3);
+
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(existingProduct));
+
+        when(productRepository.existsBySkuAndIdNot("SKU-102", 1L))
+                .thenReturn(true);
+
+        // Act & Assert: Duplicate SKU must be rejected.
+        assertThrows(
+                DuplicateSkuException.class,
+                () -> productService.updateProduct(1L, request)
+        );
+
+        // Verify: The product must not be saved.
+        verify(productRepository, never()).save(any(Product.class));
+    }
+
+    @Test
     void shouldThrowExceptionWhenUpdatingNonExistingProduct() {
 
         UpdateProductRequest request = new UpdateProductRequest();
