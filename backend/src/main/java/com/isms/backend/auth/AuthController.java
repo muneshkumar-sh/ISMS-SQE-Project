@@ -95,24 +95,31 @@ public class AuthController {
 
         SecurityContextHolder.setContext(context);
 
+        
         session.setAttribute(
-                HttpSessionSecurityContextRepository
-                        .SPRING_SECURITY_CONTEXT_KEY,
-                context
-        );
+        HttpSessionSecurityContextRepository
+                .SPRING_SECURITY_CONTEXT_KEY,
+        context
+);
 
-        // Clear previous CSRF token after authentication
-        new CsrfAuthenticationStrategy(csrfTokenRepository)
-                .onAuthentication(
-                        authentication,
-                        httpRequest,
-                        httpResponse
-                );
+    // Register authenticated session
+    sessionRegistry.registerNewSession(
+            session.getId(),
+            authentication.getPrincipal()
+    );
 
-        return ResponseEntity.ok(Map.of(
-                "username", authentication.getName(),
-                "message", "Login successful"
-        ));
+    // Clear previous CSRF token after authentication
+    new CsrfAuthenticationStrategy(csrfTokenRepository)
+            .onAuthentication(
+                    authentication,
+                    httpRequest,
+                    httpResponse
+            );
+
+    return ResponseEntity.ok(Map.of(
+            "username", authentication.getName(),
+            "message", "Login successful"
+    ));
     }
 
     // Retrieve currently authenticated user
