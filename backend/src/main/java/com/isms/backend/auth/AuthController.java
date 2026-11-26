@@ -6,6 +6,10 @@ import jakarta.servlet.http.HttpSession;
 
 import org.springframework.http.ResponseEntity;
 
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfLogoutHandler;
+
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
@@ -28,13 +32,16 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final SessionRegistry sessionRegistry;
+    private final CookieCsrfTokenRepository csrfTokenRepository;
 
     public AuthController(
             AuthenticationManager authenticationManager,
-            SessionRegistry sessionRegistry) {
+            SessionRegistry sessionRegistry,
+            CookieCsrfTokenRepository csrfTokenRepository) {
 
         this.authenticationManager = authenticationManager;
         this.sessionRegistry = sessionRegistry;
+        this.csrfTokenRepository = csrfTokenRepository;
     }
 
     public record LoginRequest(
@@ -55,7 +62,8 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<?> login(
             @RequestBody LoginRequest request,
-            HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse) {
 
         Authentication authentication =
                 authenticationManager.authenticate(
@@ -93,11 +101,13 @@ public class AuthController {
                 context
         );
 
-        // Register authenticated session
-        sessionRegistry.registerNewSession(
-                session.getId(),
-                authentication.getPrincipal()
-        );
+        // Clear previous CSRF token after authentication
+        new CsrfAuthenticationStrategy(csrfTokenRepository)
+                .onAuthentication(
+                        authentication,
+                        httpRequest,
+                        httpResponse
+                );
 
         return ResponseEntity.ok(Map.of(
                 "username", authentication.getName(),
@@ -131,6 +141,11 @@ public class AuthController {
         String sessionId =
                 session != null ? session.getId() : null;
 
+        // Clear CSRF token during logout
+        new CsrfLogoutHandler(csrfTokenRepository)
+                .logout(request, response, authentication);
+
+        // Invalidate authenticated session
         new SecurityContextLogoutHandler()
                 .logout(request, response, authentication);
 
