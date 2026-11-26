@@ -6,6 +6,11 @@ import jakarta.servlet.http.HttpSession;
 
 import org.springframework.http.ResponseEntity;
 
+import com.isms.backend.user.UserRepository;
+
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.authentication.BadCredentialsException;
+
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfLogoutHandler;
@@ -33,15 +38,18 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SessionRegistry sessionRegistry;
     private final CookieCsrfTokenRepository csrfTokenRepository;
+    private final UserRepository userRepository;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             SessionRegistry sessionRegistry,
-            CookieCsrfTokenRepository csrfTokenRepository) {
+            CookieCsrfTokenRepository csrfTokenRepository,
+            UserRepository userRepository) {
 
         this.authenticationManager = authenticationManager;
         this.sessionRegistry = sessionRegistry;
         this.csrfTokenRepository = csrfTokenRepository;
+        this.userRepository = userRepository;
     }
 
     public record LoginRequest(
@@ -58,21 +66,31 @@ public class AuthController {
         );
     }
 
-    // Authenticate user and register session
+    @Transactional
     @PostMapping("/login")
     public ResponseEntity<?> login(
             @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
 
-        Authentication authentication =
-                authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            request.username(),
-                            request.password()
-                    )
+        // Lock account before authentication
+        userRepository.findByUsernameForUpdate(request.username())
+                .orElseThrow(() ->
+                        new BadCredentialsException(
+                                "Invalid username or password"
+                        )
                 );
 
+        // Authenticate credentials
+        Authentication authentication =
+                authenticationManager.authenticate(
+                        new UsernamePasswordAuthenticationToken(
+                                request.username(),
+                                request.password()
+                        )
+                );
+
+        // Create session or rotate existing session ID
         HttpSession session = httpRequest.getSession(false);
 
         if (session == null) {
@@ -88,6 +106,7 @@ public class AuthController {
             httpRequest.changeSessionId();
         }
 
+        // Create authenticated security context
         SecurityContext context =
                 SecurityContextHolder.createEmptyContext();
 
@@ -95,31 +114,30 @@ public class AuthController {
 
         SecurityContextHolder.setContext(context);
 
-        
         session.setAttribute(
-        HttpSessionSecurityContextRepository
-                .SPRING_SECURITY_CONTEXT_KEY,
-        context
-);
+                HttpSessionSecurityContextRepository
+                        .SPRING_SECURITY_CONTEXT_KEY,
+                context
+        );
 
-    // Register authenticated session
-    sessionRegistry.registerNewSession(
-            session.getId(),
-            authentication.getPrincipal()
-    );
+        // Register authenticated session
+        sessionRegistry.registerNewSession(
+                session.getId(),
+                authentication.getPrincipal()
+        );
 
-    // Clear previous CSRF token after authentication
-    new CsrfAuthenticationStrategy(csrfTokenRepository)
-            .onAuthentication(
-                    authentication,
-                    httpRequest,
-                    httpResponse
-            );
+        // Clear previous CSRF token
+        new CsrfAuthenticationStrategy(csrfTokenRepository)
+                .onAuthentication(
+                        authentication,
+                        httpRequest,
+                        httpResponse
+                );
 
-    return ResponseEntity.ok(Map.of(
-            "username", authentication.getName(),
-            "message", "Login successful"
-    ));
+        return ResponseEntity.ok(Map.of(
+                "username", authentication.getName(),
+                "message", "Login successful"
+        ));
     }
 
     // Retrieve currently authenticated user
