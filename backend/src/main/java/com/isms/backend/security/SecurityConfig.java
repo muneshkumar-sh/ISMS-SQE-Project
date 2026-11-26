@@ -1,5 +1,7 @@
 package com.isms.backend.security;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -64,6 +66,22 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 .maximumSessions(-1)
                 .sessionRegistry(sessionRegistry)
+                .expiredSessionStrategy(event -> {
+
+                    HttpServletResponse response =
+                            event.getResponse();
+
+                    response.setStatus(
+                            HttpServletResponse.SC_FORBIDDEN
+                    );
+
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8");
+
+                    response.getWriter().write(
+                        "{\"message\":\"Session expired. Please login again.\"}"
+                    );
+                })
             )
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable());
