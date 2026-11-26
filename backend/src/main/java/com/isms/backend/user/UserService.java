@@ -4,7 +4,7 @@ import com.isms.backend.user.dto.CreateUserRequest;
 import com.isms.backend.user.dto.UpdateUserRequest;
 import com.isms.backend.user.dto.UpdateUserStatusRequest;
 import com.isms.backend.user.dto.UserResponse;
-
+import com.isms.backend.security.SessionRevocationService;
 import com.isms.backend.user.exception.DuplicateUsernameException;
 import com.isms.backend.user.exception.InvalidUserInputException;
 import com.isms.backend.user.exception.InvalidUserOperationException;
@@ -25,13 +25,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SessionRevocationService sessionRevocationService;
 
     public UserService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            SessionRevocationService sessionRevocationService) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.sessionRevocationService = sessionRevocationService;
     }
 
     // Create a new user
@@ -120,7 +123,13 @@ public class UserService {
             );
         }
 
-        if (request.password() != null) {
+        boolean roleChanged =
+                user.getRole() != request.role();
+
+        boolean passwordChanged =
+                request.password() != null;
+
+        if (passwordChanged) {
 
             validatePassword(request.password());
 
@@ -133,6 +142,13 @@ public class UserService {
         user.setRole(request.role());
 
         User updatedUser = userRepository.save(user);
+
+        if (roleChanged || passwordChanged) {
+
+            sessionRevocationService.revokeSessionsAfterCommit(
+                    updatedUser.getUsername()
+            );
+        }
 
         return UserResponse.from(updatedUser);
     }
@@ -153,9 +169,19 @@ public class UserService {
             );
         }
 
+        boolean statusChanged =
+                user.isActive() != request.active();
+
         user.setActive(request.active());
 
         User updatedUser = userRepository.save(user);
+
+        if (statusChanged) {
+
+            sessionRevocationService.revokeSessionsAfterCommit(
+                    updatedUser.getUsername()
+            );
+        }
 
         return UserResponse.from(updatedUser);
     }
