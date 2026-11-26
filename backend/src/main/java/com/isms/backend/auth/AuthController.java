@@ -4,16 +4,20 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
+
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -23,48 +27,76 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthenticationManager authenticationManager;
+    private final SessionRegistry sessionRegistry;
 
-    public AuthController(AuthenticationManager authenticationManager) {
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            SessionRegistry sessionRegistry) {
+
         this.authenticationManager = authenticationManager;
+        this.sessionRegistry = sessionRegistry;
     }
 
-    public record LoginRequest(String username, String password) {}
+    public record LoginRequest(
+            String username,
+            String password) {}
 
+    // Retrieve CSRF token
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken token) {
+
         return Map.of(
                 "headerName", token.getHeaderName(),
                 "token", token.getToken()
         );
     }
 
+    // Authenticate user and register session
     @PostMapping("/login")
     public ResponseEntity<?> login(
             @RequestBody LoginRequest request,
             HttpServletRequest httpRequest) {
 
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.username(),
-                        request.password()
-                )
-        );
+        Authentication authentication =
+                authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            request.username(),
+                            request.password()
+                    )
+                );
 
         HttpSession session = httpRequest.getSession(false);
 
         if (session == null) {
+
             session = httpRequest.getSession(true);
+
         } else {
+
+            sessionRegistry.removeSessionInformation(
+                    session.getId()
+            );
+
             httpRequest.changeSessionId();
         }
 
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        SecurityContext context =
+                SecurityContextHolder.createEmptyContext();
+
         context.setAuthentication(authentication);
+
         SecurityContextHolder.setContext(context);
 
         session.setAttribute(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                HttpSessionSecurityContextRepository
+                        .SPRING_SECURITY_CONTEXT_KEY,
                 context
+        );
+
+        // Register authenticated session
+        sessionRegistry.registerNewSession(
+                session.getId(),
+                authentication.getPrincipal()
         );
 
         return ResponseEntity.ok(Map.of(
@@ -73,8 +105,11 @@ public class AuthController {
         ));
     }
 
+    // Retrieve currently authenticated user
     @GetMapping("/me")
-    public Map<String, Object> currentUser(Authentication authentication) {
+    public Map<String, Object> currentUser(
+            Authentication authentication) {
+
         return Map.of(
                 "username", authentication.getName(),
                 "roles", authentication.getAuthorities()
@@ -84,14 +119,27 @@ public class AuthController {
         );
     }
 
+    // Logout and remove registered session
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             HttpServletRequest request,
             HttpServletResponse response,
             Authentication authentication) {
 
+        HttpSession session = request.getSession(false);
+
+        String sessionId =
+                session != null ? session.getId() : null;
+
         new SecurityContextLogoutHandler()
                 .logout(request, response, authentication);
+
+        if (sessionId != null) {
+
+            sessionRegistry.removeSessionInformation(
+                    sessionId
+            );
+        }
 
         return ResponseEntity.noContent().build();
     }
