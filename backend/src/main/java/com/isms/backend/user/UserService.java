@@ -105,7 +105,7 @@ public class UserService {
             Long id,
             UpdateUserRequest request) {
 
-        User user = findUser(id);
+        User user = findUserForUpdate(id);
 
         if (user.getRole() == Role.OWNER
                 && request.role() != Role.OWNER) {
@@ -159,7 +159,7 @@ public class UserService {
             Long id,
             UpdateUserStatusRequest request) {
 
-        User user = findUser(id);
+        User user = findUserForUpdate(id);
 
         if (user.getRole() == Role.OWNER
                 && !request.active()) {
@@ -195,6 +195,14 @@ public class UserService {
                 );
     }
 
+    // Find and lock user for concurrent update protection
+    private User findUserForUpdate(Long id) {
+
+        return userRepository.findByIdForUpdate(id)
+                .orElseThrow(
+                        () -> new UserNotFoundException(id)
+                );
+    }
     // Validate password before BCrypt encoding
     private void validatePassword(String password) {
 
