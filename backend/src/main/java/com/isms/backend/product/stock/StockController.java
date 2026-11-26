@@ -1,4 +1,3 @@
-
 package com.isms.backend.product.stock;
 
 import java.util.List;
@@ -13,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.isms.backend.product.stock.dto.StockMovementRequest;
+import com.isms.backend.product.stock.dto.StockMovementResponse;
 
 import jakarta.validation.Valid;
 
@@ -66,7 +66,7 @@ public class StockController {
     }
 
     @GetMapping("/movements")
-    public List<StockMovement> getStockMovements(
+    public List<StockMovementResponse> getStockMovements(
             @PathVariable Long productId) {
 
         return stockService.getStockMovements(productId);

@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.isms.backend.product.Product;
 import com.isms.backend.product.ProductRepository;
 import com.isms.backend.product.exception.ProductNotFoundException;
+import com.isms.backend.product.stock.dto.StockMovementResponse;
 
 @ExtendWith(MockitoExtension.class)
 class StockServiceTest {
@@ -204,9 +205,8 @@ class StockServiceTest {
     @Test
     void shouldReturnStockMovementHistory() {
 
-        Product product = org.mockito.Mockito.mock(Product.class);
-
-        StockMovement movement = org.mockito.Mockito.mock(StockMovement.class);
+        Product product = mock(Product.class);
+        StockMovement movement = mock(StockMovement.class);
 
         when(productRepository.existsById(1L)).thenReturn(true);
 
@@ -214,10 +214,30 @@ class StockServiceTest {
                 .findByProductIdOrderByCreatedAtDesc(1L))
                 .thenReturn(List.of(movement));
 
-        List<StockMovement> movements
+        when(movement.getId()).thenReturn(10L);
+        when(movement.getProduct()).thenReturn(product);
+        when(product.getId()).thenReturn(1L);
+        when(movement.getMovementType())
+                .thenReturn(StockMovementType.STOCK_OUT);
+        when(movement.getQuantityChange()).thenReturn(-3);
+        when(movement.getPreviousQuantity()).thenReturn(10);
+        when(movement.getNewQuantity()).thenReturn(7);
+        when(movement.getReason()).thenReturn("Customer purchase");
+
+        List<StockMovementResponse> movements
                 = stockService.getStockMovements(1L);
 
         assertEquals(1, movements.size());
+
+        StockMovementResponse response = movements.get(0);
+
+        assertEquals(10L, response.id());
+        assertEquals(1L, response.productId());
+        assertEquals(StockMovementType.STOCK_OUT, response.movementType());
+        assertEquals(-3, response.quantityChange());
+        assertEquals(10, response.previousQuantity());
+        assertEquals(7, response.newQuantity());
+        assertEquals("Customer purchase", response.reason());
 
         verify(stockMovementRepository)
                 .findByProductIdOrderByCreatedAtDesc(1L);

@@ -1,4 +1,3 @@
-
 package com.isms.backend.product.stock;
 
 import java.util.List;
@@ -15,9 +14,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import com.isms.backend.product.stock.dto.StockMovementResponse;
 
 @ExtendWith(MockitoExtension.class)
 class StockControllerTest {
@@ -111,15 +112,33 @@ class StockControllerTest {
     @Test
     void shouldRetrieveStockMovements() throws Exception {
 
+        StockMovementResponse movement = new StockMovementResponse(
+                10L,
+                PRODUCT_ID,
+                StockMovementType.STOCK_OUT,
+                -3,
+                10,
+                7,
+                "Manual stock-out testing",
+                null
+        );
+
         when(stockService.getStockMovements(PRODUCT_ID))
-                .thenReturn(List.of());
+                .thenReturn(List.of(movement));
 
         mockMvc.perform(get(
                 "/api/products/{productId}/stock/movements",
                 PRODUCT_ID
         ))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
+                .andExpect(jsonPath("$[0].id").value(10))
+                .andExpect(jsonPath("$[0].productId").value(1))
+                .andExpect(jsonPath("$[0].movementType").value("STOCK_OUT"))
+                .andExpect(jsonPath("$[0].quantityChange").value(-3))
+                .andExpect(jsonPath("$[0].previousQuantity").value(10))
+                .andExpect(jsonPath("$[0].newQuantity").value(7))
+                .andExpect(jsonPath("$[0].reason")
+                        .value("Manual stock-out testing"));
 
         verify(stockService).getStockMovements(PRODUCT_ID);
     }

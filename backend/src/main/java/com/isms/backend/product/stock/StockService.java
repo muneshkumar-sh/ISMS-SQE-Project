@@ -1,4 +1,3 @@
-
 package com.isms.backend.product.stock;
 
 import java.util.List;
@@ -9,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.isms.backend.product.Product;
 import com.isms.backend.product.ProductRepository;
 import com.isms.backend.product.exception.ProductNotFoundException;
+import com.isms.backend.product.stock.dto.StockMovementResponse;
 
 @Service
 public class StockService {
@@ -80,15 +80,28 @@ public class StockService {
         );
     }
 
+
     @Transactional(readOnly = true)
-    public List<StockMovement> getStockMovements(Long productId) {
+    public List<StockMovementResponse> getStockMovements(Long productId) {
 
         if (!productRepository.existsById(productId)) {
             throw new ProductNotFoundException(productId);
         }
 
         return stockMovementRepository
-                .findByProductIdOrderByCreatedAtDesc(productId);
+                .findByProductIdOrderByCreatedAtDesc(productId)
+                .stream()
+                .map(movement -> new StockMovementResponse(
+                        movement.getId(),
+                        movement.getProduct().getId(),
+                        movement.getMovementType(),
+                        movement.getQuantityChange(),
+                        movement.getPreviousQuantity(),
+                        movement.getNewQuantity(),
+                        movement.getReason(),
+                        movement.getCreatedAt()
+                ))
+                .toList();
     }
 
     private StockMovement updateStock(
@@ -118,7 +131,7 @@ public class StockService {
         if (newQuantity < 0) {
             throw new IllegalArgumentException(
                     "Insufficient stock. Available quantity: "
-                            + previousQuantity
+                    + previousQuantity
             );
         }
 
