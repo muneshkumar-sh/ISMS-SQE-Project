@@ -1140,4 +1140,221 @@ class UserApiIntegrationTest {
                 )
         );
         }
+
+        // ======================================
+        // ACCOUNT STATUS VALIDATION
+        // ======================================
+
+        static Stream<String> invalidStatusRequests() {
+        return Stream.of(
+                "{}",
+                "{\"active\": null}"
+        );
+        }
+
+        @ParameterizedTest
+        @MethodSource("invalidStatusRequests")
+        void shouldRejectInvalidStatusRequests(
+                String requestBody
+        ) throws Exception {
+
+        mockMvc.perform(
+                patch("/api/users/{id}/status", staff.getId())
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(requestBody)
+        )
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message")
+                .value("Validation failed"))
+        .andExpect(jsonPath("$.errors.active")
+                .value("Account status is required"));
+
+        User unchangedUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertEquals(staff.isActive(), unchangedUser.isActive());
+        assertEquals(staff.getPasswordHash(),
+                unchangedUser.getPasswordHash());
+        }
+
+        // ======================================
+        // INVALID JSON AND ROLE VALIDATION
+        // ======================================
+
+        static Stream<String> invalidJsonRequests() {
+        return Stream.of(
+                "{\"fullName\":",
+                """
+                {
+                        "fullName": "Invalid Role User",
+                        "username": "invalid_role_user",
+                        "password": "UserApiPassword123!",
+                        "role": "ADMIN"
+                }
+                """
+        );
+        }
+
+        @ParameterizedTest
+        @MethodSource("invalidJsonRequests")
+        void shouldRejectInvalidJsonRequests(
+                String requestBody
+        ) throws Exception {
+
+        long usersBefore = userRepository.count();
+
+        mockMvc.perform(
+                post("/api/users")
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(requestBody)
+        )
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message")
+                .value("Invalid request body or field value"));
+
+        assertEquals(usersBefore, userRepository.count());
+        }
+
+        // ======================================
+        // VALID BOUNDARY VALUES
+        // ======================================
+
+        static Stream<Arguments> validBoundaryValues() {
+
+        return Stream.of(
+                // Full name length, username length, password length
+                Arguments.of(99, 60, 20),
+                Arguments.of(100, 60, 20),
+                Arguments.of(20, 99, 20),
+                Arguments.of(20, 100, 20),
+                Arguments.of(20, 60, 12),
+                Arguments.of(20, 60, 13),
+                Arguments.of(20, 60, 71),
+                Arguments.of(20, 60, 72)
+        );
+        }
+
+        @ParameterizedTest
+        @MethodSource("validBoundaryValues")
+        void shouldAcceptValidBoundaryValues(
+                int fullNameLength,
+                int usernameLength,
+                int passwordLength
+        ) throws Exception {
+
+        String fullName = "N".repeat(fullNameLength);
+
+        String prefix = "bva_" + UUID.randomUUID();
+
+        String username = prefix
+                + "u".repeat(usernameLength - prefix.length());
+
+        testUsernames.add(username);
+
+        String password = "P".repeat(passwordLength);
+
+        mockMvc.perform(
+                post("/api/users")
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(createUserBody(
+                                fullName,
+                                username,
+                                password,
+                                Role.STAFF
+                        ))
+        )
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.fullName").value(fullName))
+        .andExpect(jsonPath("$.username").value(username))
+        .andExpect(jsonPath("$.role").value("STAFF"))
+        .andExpect(jsonPath("$.active").value(true))
+        .andExpect(jsonPath("$.passwordHash").doesNotExist());
+
+        User savedUser = userRepository
+                .findByUsername(username)
+                .orElseThrow();
+
+        assertEquals(fullName, savedUser.getFullName());
+        assertEquals(username, savedUser.getUsername());
+
+        assertTrue(passwordEncoder.matches(
+                password,
+                savedUser.getPasswordHash()
+        ));
+        }
+
+        // ======================================
+        // UTF-8 PASSWORD BOUNDARIES
+        // ======================================
+
+        @Test
+        void shouldRejectPasswordExceeding72Utf8Bytes()
+                throws Exception {
+
+        String username = uniqueUsername("utf8_invalid");
+
+        // 36 two-byte characters + 1 ASCII character = 73 bytes
+        String password = "\u00E9".repeat(36) + "a";
+
+        long usersBefore = userRepository.count();
+
+        mockMvc.perform(
+                post("/api/users")
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(createUserBody(
+                                "UTF8 Test User",
+                                username,
+                                password,
+                                Role.STAFF
+                        ))
+        )
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message")
+                .value("Password must not exceed 72 UTF-8 bytes"));
+
+        assertTrue(userRepository.findByUsername(username).isEmpty());
+        assertEquals(usersBefore, userRepository.count());
+        }
+
+        @Test
+        void shouldAcceptPasswordWithExactly72Utf8Bytes()
+                throws Exception {
+
+        String username = uniqueUsername("utf8_valid");
+
+        // 36 two-byte characters = 72 bytes
+        String password = "\u00E9".repeat(36);
+
+        mockMvc.perform(
+                post("/api/users")
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(createUserBody(
+                                "UTF8 Test User",
+                                username,
+                                password,
+                                Role.STAFF
+                        ))
+        )
+        .andExpect(status().isCreated());
+
+        User savedUser = userRepository
+                .findByUsername(username)
+                .orElseThrow();
+
+        assertTrue(passwordEncoder.matches(
+                password,
+                savedUser.getPasswordHash()
+        ));
+        }
 }
