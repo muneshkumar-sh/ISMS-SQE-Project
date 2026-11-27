@@ -52,3 +52,33 @@ Run `mvnw.cmd clean verify` with `DB_URL` pointing to the dedicated integration 
 These results supersede the earlier pending test status.
 Role permissions, migration coordination and concurrency
 risks remain subject to team review before merging.
+
+## Requirements Compliance Review
+
+### Verified Requirements
+- Atomic multi-product sales
+- Transaction rollback
+- Concurrent sales protection
+- Historical sale price preservation
+- Staff sales ownership
+- Dashboard and reports authorization
+- Inclusive report dates
+- Invalid date range validation
+
+### Regression Results
+- Total tests: 246
+- Passed: 246
+- Failures: 0
+- Errors: 0
+- Skipped: 0
+- Build: SUCCESS
+- JaCoCo report: Generated
+
+### Pending Team Dependencies
+- Product active/inactive validation
+- Inactive product exclusion from low-stock results
+- Stock movement actor ID
+- Structured sale reference
+- Staff own sale details authorization
+
+Final compliance approval remains pending.
