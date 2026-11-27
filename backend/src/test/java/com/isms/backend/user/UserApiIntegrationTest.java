@@ -3,6 +3,12 @@ package com.isms.backend.user;
 
 import com.jayway.jsonpath.JsonPath;
 
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.util.stream.Stream;
+
 import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.AfterEach;
@@ -757,6 +763,190 @@ class UserApiIntegrationTest {
                 listResponse.contains(
                         owner.getPasswordHash()
                 )
+        );
+    }
+
+    // ======================================
+    // PHASE 7B: CREATE USER VALIDATION TESTS
+    // ======================================
+
+    static Stream<Arguments> invalidCreateRequests() {
+
+        String validPassword = "UserApiPassword123!";
+
+        return Stream.of(
+
+            // Missing full name
+            Arguments.of(
+                """
+                {
+                    "username": "validation_user",
+                    "password": "UserApiPassword123!",
+                    "role": "STAFF"
+                }
+                """,
+                "fullName"
+            ),
+
+            // Blank full name
+            Arguments.of(
+                """
+                {
+                    "fullName": "",
+                    "username": "validation_user",
+                    "password": "UserApiPassword123!",
+                    "role": "STAFF"
+                }
+                """,
+                "fullName"
+            ),
+
+            // Full name exceeds 100 characters
+            Arguments.of(
+                """
+                {
+                    "fullName": "%s",
+                    "username": "validation_user",
+                    "password": "UserApiPassword123!",
+                    "role": "STAFF"
+                }
+                """.formatted("A".repeat(101)),
+                "fullName"
+            ),
+
+            // Missing username
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "password": "UserApiPassword123!",
+                    "role": "STAFF"
+                }
+                """,
+                "username"
+            ),
+
+            // Blank username
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "username": "",
+                    "password": "UserApiPassword123!",
+                    "role": "STAFF"
+                }
+                """,
+                "username"
+            ),
+
+            // Username exceeds 100 characters
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "username": "%s",
+                    "password": "UserApiPassword123!",
+                    "role": "STAFF"
+                }
+                """.formatted("U".repeat(101)),
+                "username"
+            ),
+
+            // Missing password
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "username": "validation_user",
+                    "role": "STAFF"
+                }
+                """,
+                "password"
+            ),
+
+            // Blank password
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "username": "validation_user",
+                    "password": "",
+                    "role": "STAFF"
+                }
+                """,
+                "password"
+            ),
+
+            // Password below minimum length
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "username": "validation_user",
+                    "password": "12345678901",
+                    "role": "STAFF"
+                }
+                """,
+                "password"
+            ),
+
+            // Password above maximum length
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "username": "validation_user",
+                    "password": "%s",
+                    "role": "STAFF"
+                }
+                """.formatted("P".repeat(73)),
+                "password"
+            ),
+
+            // Missing role
+            Arguments.of(
+                """
+                {
+                    "fullName": "Validation User",
+                    "username": "validation_user",
+                    "password": "UserApiPassword123!"
+                }
+                """,
+                "role"
+            )
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidCreateRequests")
+    void shouldRejectInvalidCreateRequests(
+            String requestBody,
+            String expectedField
+    ) throws Exception {
+
+        long usersBefore = userRepository.count();
+
+        mockMvc.perform(
+                post("/api/users")
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(requestBody)
+        )
+        .andExpect(status().isBadRequest())
+        .andExpect(
+                jsonPath("$.message")
+                        .value("Validation failed")
+        )
+        .andExpect(
+                jsonPath("$.errors." + expectedField)
+                        .exists()
+        );
+
+        // Invalid requests must not create database records.
+        assertEquals(
+                usersBefore,
+                userRepository.count()
         );
     }
 }
