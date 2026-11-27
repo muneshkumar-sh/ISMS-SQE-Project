@@ -102,8 +102,8 @@ class SalesApiIntegrationTest {
     }
 
     @Test
-    void staffSaleUsesAuthenticatedSellerAndUpdatesSharedData() throws Exception {
-        login(Role.STAFF);
+    void managerSaleUsesAuthenticatedSellerAndUpdatesSharedData() throws Exception {
+        login(Role.MANAGER);
         var input = new com.isms.backend.product.dto.CreateProductRequest();
         input.setSku("api_" + UUID.randomUUID());
         input.setName("API test product");
@@ -131,6 +131,61 @@ class SalesApiIntegrationTest {
         mvc.perform(get("/api/reports/sales").session(session).param("startDate", today.toString())
                 .param("endDate", today.toString())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.sales[?(@.id == " + saleId + ")]").isNotEmpty());
+    }
+
+    @Test
+    void staffCanReadOnlyOwnSales() throws Exception {
+        login(Role.STAFF);
+        var other = users.saveAndFlush(new User("Other seller", "other_" + UUID.randomUUID(),
+                "test-only-not-a-login-hash", Role.STAFF));
+        var own = sales.saveAndFlush(new Sale(new BigDecimal("10.00"), seller.getId()));
+        var foreign = sales.saveAndFlush(new Sale(new BigDecimal("20.00"), other.getId()));
+        mvc.perform(get("/api/sales").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(own.getId().intValue()));
+        mvc.perform(get("/api/sales/" + own.getId()).session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/sales/" + foreign.getId()).session(session)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void ownerCanReadOtherSellersSales() throws Exception {
+        login(Role.OWNER);
+        var other = users.saveAndFlush(new User("Other seller", "other_" + UUID.randomUUID(),
+                "test-only-not-a-login-hash", Role.STAFF));
+        var foreign = sales.saveAndFlush(new Sale(new BigDecimal("20.00"), other.getId()));
+        mvc.perform(get("/api/sales/" + foreign.getId()).session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/sales").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + foreign.getId() + ")]").isNotEmpty());
+    }
+
+    @Test
+    void managerCanReadOtherSellersSales() throws Exception {
+        login(Role.MANAGER);
+        var other = users.saveAndFlush(new User("Other seller", "other_" + UUID.randomUUID(),
+                "test-only-not-a-login-hash", Role.STAFF));
+        var foreign = sales.saveAndFlush(new Sale(new BigDecimal("20.00"), other.getId()));
+        mvc.perform(get("/api/sales/" + foreign.getId()).session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/sales").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + foreign.getId() + ")]").isNotEmpty());
+    }
+
+    @Test
+    void staffCanCreateSaleAndReadIt() throws Exception {
+        login(Role.STAFF);
+        var input = new com.isms.backend.product.dto.CreateProductRequest();
+        input.setSku("staff_" + UUID.randomUUID());
+        input.setName("Staff sale product");
+        input.setPrice(new BigDecimal("12.00"));
+        input.setQuantity(3);
+        input.setLowStockThreshold(1);
+        var p = productService.createProduct(input);
+        var token = csrf();
+        var result = mvc.perform(post("/api/sales").session(session).cookie(token.cookie())
+                .header("X-XSRF-TOKEN", token.token()).contentType("application/json")
+                .content("{\"items\":[{\"productId\":" + p.getId() + ",\"quantity\":1}]}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.soldBy").value(seller.getId())).andReturn();
+        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        mvc.perform(get("/api/sales/" + id).session(session)).andExpect(status().isOk());
     }
 
     @Test

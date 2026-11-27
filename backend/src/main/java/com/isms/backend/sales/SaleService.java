@@ -108,6 +108,31 @@ public class SaleService {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
+    // API reads are scoped using the authenticated account, never a client-supplied seller ID.
+    public List<SaleResponse> getAllSales(String username) {
+        User viewer = activeViewer(username);
+        var sales = viewer.getRole() == com.isms.backend.user.Role.STAFF
+                ? saleRepository.findBySoldBy(viewer.getId())
+                : saleRepository.findAll();
+        return sales.stream().map(this::toSaleResponse).toList();
+    }
+
+    public SaleResponse getSaleById(Long id, String username) {
+        User viewer = activeViewer(username);
+        Sale sale = saleRepository.findById(id)
+                .filter(s -> viewer.getRole() != com.isms.backend.user.Role.STAFF
+                        || viewer.getId().equals(s.getSoldBy()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Sale not found with ID: " + id));
+        return toSaleResponse(sale);
+    }
+
+    private User activeViewer(String username) {
+        return userRepository.findByUsername(username).filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Active user account required"));
+    }
+
     public List<SaleResponse> getAllSales() {
         return saleRepository.findAll()
                 .stream()

@@ -12,6 +12,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface SaleRepository extends JpaRepository<Sale, Long> {
 
+    List<Sale> findBySoldBy(Long soldBy);
+
     @Query("SELECT COALESCE(SUM(s.totalAmount), 0) FROM Sale s")
     BigDecimal calculateTotalRevenue();
 

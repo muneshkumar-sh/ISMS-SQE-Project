@@ -34,14 +34,14 @@ public class SaleController {
     }
 
     @GetMapping
-    public ResponseEntity<List<SaleResponse>> getAllSales() {
-        return ResponseEntity.ok(saleService.getAllSales());
+    public ResponseEntity<List<SaleResponse>> getAllSales(Principal principal) {
+        return ResponseEntity.ok(saleService.getAllSales(principal.getName()));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<SaleResponse> getSaleById(
-            @PathVariable Long id) {
+            @PathVariable Long id, Principal principal) {
 
-        return ResponseEntity.ok(saleService.getSaleById(id));
+        return ResponseEntity.ok(saleService.getSaleById(id, principal.getName()));
     }
 }
