@@ -1357,4 +1357,216 @@ class UserApiIntegrationTest {
                 savedUser.getPasswordHash()
         ));
         }
+
+        // ======================================
+        // PHASE 7C: AUTHORIZATION AND CSRF
+        // ======================================
+
+        static Stream<Arguments> unauthorizedAccessCases() {
+
+        return Stream.of("STAFF", "MANAGER", "ANONYMOUS")
+                .flatMap(actor ->
+                        Stream.of(
+                                "LIST",
+                                "GET",
+                                "CREATE",
+                                "UPDATE",
+                                "STATUS"
+                        ).map(operation ->
+                                Arguments.of(actor, operation)
+                        )
+                );
+        }
+
+        @ParameterizedTest
+        @MethodSource("unauthorizedAccessCases")
+        void shouldRejectUnauthorizedUserManagementAccess(
+                String actor,
+                String operation
+        ) throws Exception {
+
+        MockHttpSession session = null;
+
+        if ("STAFF".equals(actor)) {
+
+                session = loginSuccessfully(
+                        staff.getUsername(),
+                        PASSWORD
+                );
+
+        } else if ("MANAGER".equals(actor)) {
+
+                User manager = createTestUser(
+                        "manager",
+                        Role.MANAGER
+                );
+
+                session = loginSuccessfully(
+                        manager.getUsername(),
+                        PASSWORD
+                );
+        }
+
+        String username = uniqueUsername("unauthorized");
+
+        long usersBefore = userRepository.count();
+
+        var request = switch (operation) {
+
+                case "LIST" -> get("/api/users");
+
+                case "GET" -> get(
+                        "/api/users/{id}", staff.getId()
+                );
+
+                case "CREATE" -> post("/api/users")
+                        .contentType("application/json")
+                        .content(createUserBody(
+                                "Unauthorized User",
+                                username,
+                                PASSWORD,
+                                Role.STAFF
+                        ));
+
+                case "UPDATE" -> put(
+                        "/api/users/{id}", staff.getId()
+                )
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                "fullName": "Unauthorized Update",
+                                "role": "MANAGER"
+                                }
+                                """);
+
+                case "STATUS" -> patch(
+                        "/api/users/{id}/status", staff.getId()
+                )
+                        .contentType("application/json")
+                        .content("""
+                                {"active": false}
+                                """);
+
+                default -> throw new IllegalArgumentException(
+                        "Unknown operation"
+                );
+        };
+
+        if (session != null) {
+                request.session(session);
+        }
+
+        request.with(realCsrf(session));
+
+        mockMvc.perform(request)
+                .andExpect(status().isForbidden());
+
+        User unchangedUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertAll(
+                () -> assertEquals(
+                        usersBefore,
+                        userRepository.count()
+                ),
+                () -> assertEquals(
+                        staff.getFullName(),
+                        unchangedUser.getFullName()
+                ),
+                () -> assertEquals(
+                        staff.getRole(),
+                        unchangedUser.getRole()
+                ),
+                () -> assertEquals(
+                        staff.isActive(),
+                        unchangedUser.isActive()
+                ),
+                () -> assertEquals(
+                        staff.getPasswordHash(),
+                        unchangedUser.getPasswordHash()
+                )
+        );
+        }
+
+        static Stream<String> csrfProtectedOperations() {
+
+        return Stream.of(
+                "CREATE",
+                "UPDATE",
+                "STATUS"
+        );
+        }
+
+        @ParameterizedTest
+        @MethodSource("csrfProtectedOperations")
+        void shouldRejectOwnerMutationWithoutCsrf(
+                String operation
+        ) throws Exception {
+
+        String username = uniqueUsername("missing_csrf");
+
+        long usersBefore = userRepository.count();
+
+        var request = switch (operation) {
+
+                case "CREATE" -> post("/api/users")
+                        .contentType("application/json")
+                        .content(createUserBody(
+                                "CSRF Test User",
+                                username,
+                                PASSWORD,
+                                Role.STAFF
+                        ));
+
+                case "UPDATE" -> put(
+                        "/api/users/{id}", staff.getId()
+                )
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                "fullName": "CSRF Update",
+                                "role": "MANAGER"
+                                }
+                                """);
+
+                case "STATUS" -> patch(
+                        "/api/users/{id}/status", staff.getId()
+                )
+                        .contentType("application/json")
+                        .content("""
+                                {"active": false}
+                                """);
+
+                default -> throw new IllegalArgumentException(
+                        "Unknown operation"
+                );
+        };
+
+        mockMvc.perform(request.session(ownerSession))
+                .andExpect(status().isForbidden());
+
+        User unchangedUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertAll(
+                () -> assertEquals(
+                        usersBefore,
+                        userRepository.count()
+                ),
+                () -> assertEquals(
+                        staff.getFullName(),
+                        unchangedUser.getFullName()
+                ),
+                () -> assertEquals(
+                        staff.getRole(),
+                        unchangedUser.getRole()
+                ),
+                () -> assertEquals(
+                        staff.isActive(),
+                        unchangedUser.isActive()
+                )
+        );
+        }
 }
