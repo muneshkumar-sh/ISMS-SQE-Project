@@ -107,8 +107,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/sales")
                     .hasAnyRole("OWNER", "MANAGER", "STAFF")
 
-                .requestMatchers(HttpMethod.GET, "/api/sales/my")
-                    .hasAnyRole("OWNER", "MANAGER", "STAFF")
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/sales/my",
+                    "/api/sales/my/**"
+                )
+                .hasAnyRole("OWNER", "MANAGER", "STAFF")
 
                 .requestMatchers(HttpMethod.GET, "/api/sales", "/api/sales/**")
                     .hasAnyRole("OWNER", "MANAGER")
