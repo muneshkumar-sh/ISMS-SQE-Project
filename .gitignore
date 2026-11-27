@@ -6,6 +6,7 @@ target/
 # React / Vite
 node_modules/
 dist/
+backend/.maven-temp/
 
 # Environment variables
 .env
