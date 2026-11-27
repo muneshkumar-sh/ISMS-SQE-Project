@@ -220,7 +220,14 @@ class AuthSecurityTest {
                                         )
                                 )
                 )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Invalid username or password"))
+                .andExpect(jsonPath("$.path").value("/api/auth/login"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     // AT-03: Unknown username
@@ -239,7 +246,14 @@ class AuthSecurityTest {
                                         )
                                 )
                 )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Invalid username or password"))
+                .andExpect(jsonPath("$.path").value("/api/auth/login"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     // AT-04: Inactive account
@@ -262,7 +276,14 @@ class AuthSecurityTest {
                                         )
                                 )
                 )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Invalid username or password"))
+                .andExpect(jsonPath("$.path").value("/api/auth/login"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     // AT-05: Login without CSRF token
@@ -280,7 +301,14 @@ class AuthSecurityTest {
                                         )
                                 )
                 )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Invalid or missing CSRF token"))
+                .andExpect(jsonPath("$.path").value("/api/auth/login"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
     }
 
     // AT-06: Session registration
@@ -384,11 +412,13 @@ class AuthSecurityTest {
                                 .session(session)
                 )
                 .andExpect(status().isForbidden())
-                .andExpect(
-                        jsonPath("$.message").value(
-                                "Session expired. Please login again."
-                        )
-                );
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Session expired. Please login again."))
+                .andExpect(jsonPath("$.path").value("/api/auth/me"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
 
         assertTrue(session.isInvalid());
     }
@@ -482,8 +512,90 @@ class AuthSecurityTest {
                         post("/api/auth/logout")
                                 .session(session)
                 )
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Invalid or missing CSRF token"))
+                .andExpect(jsonPath("$.path").value("/api/auth/logout"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
 
         assertFalse(session.isInvalid());
     }
+
+    @Test
+        void shouldReturnStandardErrorForUnauthorizedRole()
+                throws Exception {
+
+        MockHttpSession session = loginSuccessfully();
+
+        mockMvc.perform(
+                        get("/api/users")
+                                .session(session)
+                )
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Access denied"))
+                .andExpect(jsonPath("$.path").value("/api/users"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+
+        assertFalse(session.isInvalid());
+        }
+
+        @Test
+        void shouldReturnStandardErrorForInvalidCsrfToken()
+                throws Exception {
+
+        MvcResult csrfResult = mockMvc.perform(
+                        get("/api/auth/csrf")
+                )
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Cookie csrfCookie = csrfResult
+                .getResponse()
+                .getCookie("XSRF-TOKEN");
+
+        assertNotNull(csrfCookie);
+
+        mockMvc.perform(
+                        post("/api/auth/login")
+                                .cookie(csrfCookie)
+                                .header("X-XSRF-TOKEN", "invalid-token")
+                                .contentType("application/json")
+                                .content(loginBody(username, PASSWORD))
+                )
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Invalid or missing CSRF token"))
+                .andExpect(jsonPath("$.path").value("/api/auth/login"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+        }
+
+        @Test
+        void shouldReturnStandardErrorForMalformedLoginJson()
+                throws Exception {
+
+        mockMvc.perform(
+                        post("/api/auth/login")
+                                .with(realCsrf())
+                                .contentType("application/json")
+                                .content("{\"username\":")
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Invalid request body or field value"))
+                .andExpect(jsonPath("$.path").value("/api/auth/login"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+        }
 }

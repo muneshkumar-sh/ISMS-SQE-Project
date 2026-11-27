@@ -456,7 +456,7 @@ class ProductControllerTest {
                         }
                         """.formatted("R".repeat(256))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.reason")
+                .andExpect(jsonPath("$.errors.reason")
                         .value("Reason must not exceed 255 characters."));
     }
 
