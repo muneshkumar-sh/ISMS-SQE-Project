@@ -1,8 +1,8 @@
-
 package com.isms.backend.product.stock.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class StockMovementRequest {
 
@@ -10,6 +10,7 @@ public class StockMovementRequest {
     private Integer quantityChange;
 
     @NotBlank(message = "Reason is required.")
+    @Size(max = 255, message = "Reason must not exceed 255 characters.")
     private String reason;
 
     public Integer getQuantityChange() {
@@ -27,6 +28,5 @@ public class StockMovementRequest {
     public void setReason(String reason) {
         this.reason = reason;
     }
-
 
 }

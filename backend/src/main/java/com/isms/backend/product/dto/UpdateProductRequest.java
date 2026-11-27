@@ -1,3 +1,4 @@
+
 package com.isms.backend.product.dto;
 
 import java.math.BigDecimal;
@@ -7,13 +8,16 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class UpdateProductRequest {
 
     @NotBlank
+    @Size(max = 50, message = "SKU must not exceed 50 characters.")
     private String sku;
 
     @NotBlank
+    @Size(max = 150, message = "Product name must not exceed 150 characters.")
     private String name;
 
     private String description;
@@ -22,10 +26,6 @@ public class UpdateProductRequest {
     @DecimalMin("0.00")
     @Digits(integer = 8, fraction = 2)
     private BigDecimal price;
-
-    @NotNull
-    @Min(0)
-    private Integer quantity;
 
     @NotNull
     @Min(0)
@@ -61,14 +61,6 @@ public class UpdateProductRequest {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
-    }
-
-    public Integer getQuantity() {
-        return quantity;
-    }
-
-    public void setQuantity(Integer quantity) {
-        this.quantity = quantity;
     }
 
     public Integer getLowStockThreshold() {

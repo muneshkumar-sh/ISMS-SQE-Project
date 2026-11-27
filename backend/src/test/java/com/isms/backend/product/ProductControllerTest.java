@@ -18,6 +18,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.isms.backend.product.stock.StockMovementRepository;
+import com.isms.backend.product.stock.StockMovementType;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 class ProductControllerTest {
@@ -26,6 +29,8 @@ class ProductControllerTest {
     private MockMvc mockMvc;
     @Autowired
     private ProductRepository productRepository;
+    @Autowired
+    private StockMovementRepository stockMovementRepository;
 
     @Test
     void unauthenticatedUserCannotAccessProducts() throws Exception {
@@ -141,18 +146,18 @@ class ProductControllerTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {
-                            "sku": "UPDATE-101",
-                            "name": "Updated Product Name",
-                            "description": "Updated through controller test",
-                            "price": 1200.00,
-                            "quantity": 8,
-                            "lowStockThreshold": 3
-                        }
-                        """))
+                    {
+                        "sku": "UPDATE-101",
+                        "name": "Updated Product Name",
+                        "description": "Updated through controller test",
+                        "price": 1200.00,
+                        "lowStockThreshold": 3
+                    }
+                    """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Updated Product Name"))
-                .andExpect(jsonPath("$.quantity").value(8));
+                .andExpect(jsonPath("$.price").value(1200.00))
+                .andExpect(jsonPath("$.quantity").value(5));
     }
 
     @Test
@@ -195,12 +200,212 @@ class ProductControllerTest {
     }
 
     @Test
+    @Transactional
+    @WithMockUser(username = "testuser")
+    void shouldReturnConflictWhenDeletingProductWithStockHistory() throws Exception {
+
+        Product product = new Product();
+        product.setSku("DELETE-HISTORY-101");
+        product.setName("Product With Stock History");
+        product.setPrice(new BigDecimal("500.00"));
+        product.setQuantity(10);
+        product.setLowStockThreshold(2);
+
+        Product savedProduct = productRepository.saveAndFlush(product);
+
+        stockMovementRepository.createTestMovement(
+                savedProduct,
+                StockMovementType.STOCK_IN,
+                10,
+                0,
+                10,
+                "Initial stock for controller test"
+        );
+
+        mockMvc.perform(delete("/api/products/" + savedProduct.getId())
+                .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("Product with ID " + savedProduct.getId()
+                                + " cannot be deleted because it has stock movement history."));
+    }
+
+    @Test
     @WithMockUser(username = "testuser")
     void shouldReturnNotFoundWhenDeletingNonExistingProduct() throws Exception {
 
         mockMvc.perform(delete("/api/products/999999")
                 .with(csrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "testuser")
+    void shouldRejectProductWithSkuExceeding50Characters() throws Exception {
+
+        mockMvc.perform(post("/api/products")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "sku": "%s",
+                            "name": "Valid Product",
+                            "price": 100.00,
+                            "quantity": 5,
+                            "lowStockThreshold": 2
+                        }
+                        """.formatted("S".repeat(51))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "testuser")
+    void shouldRejectProductWithNameExceeding150Characters() throws Exception {
+
+        mockMvc.perform(post("/api/products")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "sku": "VALID-201",
+                            "name": "%s",
+                            "price": 100.00,
+                            "quantity": 5,
+                            "lowStockThreshold": 2
+                        }
+                        """.formatted("N".repeat(151))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "testuser")
+    void shouldRejectUpdateWithSkuExceeding50Characters() throws Exception {
+
+        Product product = new Product();
+        product.setSku("UPDATE-201");
+        product.setName("Valid Product");
+        product.setPrice(new BigDecimal("100.00"));
+        product.setQuantity(5);
+        product.setLowStockThreshold(2);
+
+        Product savedProduct = productRepository.saveAndFlush(product);
+
+        mockMvc.perform(put("/api/products/" + savedProduct.getId())
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "sku": "%s",
+                            "name": "Updated Product",
+                            "price": 150.00,
+                            "lowStockThreshold": 2
+                        }
+                        """.formatted("S".repeat(51))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "testuser")
+    void shouldRejectUpdateWithNameExceeding150Characters() throws Exception {
+
+        Product product = new Product();
+        product.setSku("UPDATE-202");
+        product.setName("Valid Product");
+        product.setPrice(new BigDecimal("100.00"));
+        product.setQuantity(5);
+        product.setLowStockThreshold(2);
+
+        Product savedProduct = productRepository.saveAndFlush(product);
+
+        mockMvc.perform(put("/api/products/" + savedProduct.getId())
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "sku": "UPDATE-202",
+                            "name": "%s",
+                            "price": 150.00,
+                            "lowStockThreshold": 2
+                        }
+                        """.formatted("N".repeat(151))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "testuser")
+    void shouldReturnBadRequestWhenStockWithdrawalExceedsAvailableQuantity()
+            throws Exception {
+
+        Product product = new Product();
+        product.setSku("INSUFFICIENT-STOCK-101");
+        product.setName("Insufficient Stock Test");
+        product.setPrice(new BigDecimal("500.00"));
+        product.setQuantity(5);
+        product.setLowStockThreshold(2);
+
+        Product savedProduct = productRepository.saveAndFlush(product);
+
+        mockMvc.perform(post(
+                "/api/products/" + savedProduct.getId() + "/stock/out")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "quantityChange": 10,
+                        "reason": "Testing insufficient stock"
+                    }
+                    """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Insufficient stock. Available quantity: 5"));
+
+        Product unchangedProduct = productRepository
+                .findById(savedProduct.getId())
+                .orElseThrow();
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                5, unchangedProduct.getQuantity());
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                0,
+                stockMovementRepository
+                        .findByProductIdOrderByCreatedAtDesc(savedProduct.getId())
+                        .size());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(username = "testuser")
+    void shouldRejectStockMovementReasonExceeding255Characters()
+            throws Exception {
+
+        Product product = new Product();
+        product.setSku("REASON-LIMIT-101");
+        product.setName("Reason Length Test");
+        product.setPrice(new BigDecimal("500.00"));
+        product.setQuantity(10);
+        product.setLowStockThreshold(2);
+
+        Product savedProduct = productRepository.saveAndFlush(product);
+
+        mockMvc.perform(post(
+                "/api/products/" + savedProduct.getId() + "/stock/in")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "quantityChange": 5,
+                        "reason": "%s"
+                    }
+                    """.formatted("R".repeat(256))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.reason")
+                        .value("Reason must not exceed 255 characters."));
     }
 
 }
