@@ -1,3 +1,4 @@
+
 package com.isms.backend.product;
 
 import java.util.List;
@@ -8,15 +9,21 @@ import org.springframework.stereotype.Service;
 import com.isms.backend.product.dto.CreateProductRequest;
 import com.isms.backend.product.dto.UpdateProductRequest;
 import com.isms.backend.product.exception.DuplicateSkuException;
+import com.isms.backend.product.exception.ProductHasStockHistoryException;
 import com.isms.backend.product.exception.ProductNotFoundException;
+import com.isms.backend.product.stock.StockMovementRepository;
 
 @Service
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final StockMovementRepository stockMovementRepository;
 
-    public ProductService(ProductRepository productRepository) {
+    public ProductService(
+            ProductRepository productRepository,
+            StockMovementRepository stockMovementRepository) {
         this.productRepository = productRepository;
+        this.stockMovementRepository = stockMovementRepository;
     }
 
     public List<Product> getAllProducts() {
@@ -58,7 +65,6 @@ public class ProductService {
         existingProduct.setName(request.getName());
         existingProduct.setDescription(request.getDescription());
         existingProduct.setPrice(request.getPrice());
-        existingProduct.setQuantity(request.getQuantity());
         existingProduct.setLowStockThreshold(request.getLowStockThreshold());
 
         return productRepository.save(existingProduct);
@@ -67,6 +73,10 @@ public class ProductService {
     public void deleteProduct(Long id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
+
+        if (stockMovementRepository.existsByProductId(id)) {
+            throw new ProductHasStockHistoryException(id);
+        }
 
         productRepository.delete(product);
     }
@@ -78,5 +88,4 @@ public class ProductService {
     public boolean isSkuTakenByAnotherProduct(String sku, Long id) {
         return productRepository.existsBySkuAndIdNot(sku, id);
     }
-
 }

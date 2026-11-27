@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import com.isms.backend.product.exception.ProductExceptionHandler;
 import com.isms.backend.product.stock.dto.StockMovementResponse;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,6 +38,7 @@ class StockControllerTest {
     void setUp() {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(stockController)
+                .setControllerAdvice(new ProductExceptionHandler())
                 .build();
     }
 
@@ -141,5 +143,38 @@ class StockControllerTest {
                         .value("Manual stock-out testing"));
 
         verify(stockService).getStockMovements(PRODUCT_ID);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenStockIsInsufficient() throws Exception {
+
+        when(stockService.stockOut(
+                PRODUCT_ID,
+                15,
+                "Product sold"
+        )).thenThrow(new IllegalArgumentException(
+                "Insufficient stock. Available quantity: 10"
+        ));
+
+        mockMvc.perform(post(
+                "/api/products/{productId}/stock/out",
+                PRODUCT_ID
+        )
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                        "quantityChange": 15,
+                        "reason": "Product sold"
+                    }
+                    """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Insufficient stock. Available quantity: 10"));
+
+        verify(stockService).stockOut(
+                PRODUCT_ID,
+                15,
+                "Product sold"
+        );
     }
 }

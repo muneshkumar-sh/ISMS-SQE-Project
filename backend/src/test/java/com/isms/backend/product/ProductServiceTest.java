@@ -20,13 +20,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.isms.backend.product.dto.CreateProductRequest;
 import com.isms.backend.product.dto.UpdateProductRequest;
 import com.isms.backend.product.exception.DuplicateSkuException;
+import com.isms.backend.product.exception.ProductHasStockHistoryException;
 import com.isms.backend.product.exception.ProductNotFoundException;
+import com.isms.backend.product.stock.StockMovementRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
 
     @Mock
     private ProductRepository productRepository;
+    @Mock
+    private StockMovementRepository stockMovementRepository;
 
     @InjectMocks
     private ProductService productService;
@@ -135,7 +139,7 @@ class ProductServiceTest {
     }
 
     @Test
-    void shouldUpdateProductSuccessfully() {
+    void shouldUpdateProductWithoutChangingQuantity() {
 
         Product existingProduct = new Product();
         existingProduct.setSku("SKU-101");
@@ -149,7 +153,6 @@ class ProductServiceTest {
         request.setName("Updated Keyboard");
         request.setDescription("Updated product description");
         request.setPrice(new BigDecimal("1500.00"));
-        request.setQuantity(10);
         request.setLowStockThreshold(3);
 
         when(productRepository.findById(1L))
@@ -165,7 +168,7 @@ class ProductServiceTest {
 
         assertEquals("Updated Keyboard", updatedProduct.getName());
         assertEquals(new BigDecimal("1500.00"), updatedProduct.getPrice());
-        assertEquals(10, updatedProduct.getQuantity());
+        assertEquals(5, updatedProduct.getQuantity());
 
         verify(productRepository).save(existingProduct);
     }
@@ -173,7 +176,6 @@ class ProductServiceTest {
     @Test
     void shouldThrowExceptionWhenUpdatingProductWithAnotherProductsSku() {
 
-        // Arrange: Create an existing product.
         Product existingProduct = new Product();
         existingProduct.setSku("SKU-101");
         existingProduct.setName("Keyboard");
@@ -181,12 +183,10 @@ class ProductServiceTest {
         existingProduct.setQuantity(5);
         existingProduct.setLowStockThreshold(2);
 
-        // Arrange: Request an update using another product's SKU.
         UpdateProductRequest request = new UpdateProductRequest();
         request.setSku("SKU-102");
         request.setName("Updated Keyboard");
         request.setPrice(new BigDecimal("1500.00"));
-        request.setQuantity(10);
         request.setLowStockThreshold(3);
 
         when(productRepository.findById(1L))
@@ -195,13 +195,11 @@ class ProductServiceTest {
         when(productRepository.existsBySkuAndIdNot("SKU-102", 1L))
                 .thenReturn(true);
 
-        // Act & Assert: Duplicate SKU must be rejected.
         assertThrows(
                 DuplicateSkuException.class,
                 () -> productService.updateProduct(1L, request)
         );
 
-        // Verify: The product must not be saved.
         verify(productRepository, never()).save(any(Product.class));
     }
 
@@ -212,7 +210,6 @@ class ProductServiceTest {
         request.setSku("SKU-999");
         request.setName("New Product");
         request.setPrice(new BigDecimal("500.00"));
-        request.setQuantity(5);
         request.setLowStockThreshold(2);
 
         when(productRepository.findById(999L))
@@ -228,7 +225,6 @@ class ProductServiceTest {
 
     @Test
     void shouldDeleteProductSuccessfully() {
-
         Product product = new Product();
         product.setSku("SKU-101");
         product.setName("Keyboard");
@@ -236,6 +232,8 @@ class ProductServiceTest {
 
         when(productRepository.findById(1L))
                 .thenReturn(Optional.of(product));
+        when(stockMovementRepository.existsByProductId(1L))
+                .thenReturn(false);
 
         productService.deleteProduct(1L);
 
@@ -256,4 +254,23 @@ class ProductServiceTest {
         verify(productRepository, never()).delete(any(Product.class));
     }
 
+    @Test
+    void shouldPreventDeletingProductWithStockHistory() {
+        Product product = new Product();
+        product.setSku("SKU-101");
+        product.setName("Keyboard");
+        product.setPrice(new BigDecimal("1000.00"));
+
+        when(productRepository.findById(1L))
+                .thenReturn(Optional.of(product));
+        when(stockMovementRepository.existsByProductId(1L))
+                .thenReturn(true);
+
+        assertThrows(
+                ProductHasStockHistoryException.class,
+                () -> productService.deleteProduct(1L)
+        );
+
+        verify(productRepository, never()).delete(any(Product.class));
+    }
 }

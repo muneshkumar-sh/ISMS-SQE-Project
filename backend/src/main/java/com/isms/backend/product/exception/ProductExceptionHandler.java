@@ -47,4 +47,27 @@ public class ProductExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errors);
     }
 
+    @ExceptionHandler(ProductHasStockHistoryException.class)
+    public ResponseEntity<Map<String, String>> handleProductHasStockHistory(
+            ProductHasStockHistoryException exception) {
+
+        Map<String, String> error = Map.of(
+                "message", exception.getMessage()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> handleIllegalArgument(
+            IllegalArgumentException exception) {
+
+        Map<String, String> error = Map.of(
+                "message", exception.getMessage()
+        );
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+
 }
