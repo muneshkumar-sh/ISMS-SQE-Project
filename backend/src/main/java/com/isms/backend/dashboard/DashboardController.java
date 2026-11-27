@@ -1,5 +1,7 @@
 package com.isms.backend.dashboard;
 
+import java.util.List;
+import com.isms.backend.reports.dto.LowStockItemResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,6 +18,11 @@ public class DashboardController {
     public DashboardController(
             DashboardService dashboardService) {
         this.dashboardService = dashboardService;
+    }
+
+    @GetMapping("/low-stock")
+    public ResponseEntity<List<LowStockItemResponse>> getLowStockProducts() {
+        return ResponseEntity.ok(dashboardService.getLowStockProducts());
     }
 
     @GetMapping

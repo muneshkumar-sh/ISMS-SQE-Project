@@ -36,6 +36,7 @@ class SalesApiIntegrationTest {
     @Autowired ProductRepository products;
     @Autowired com.isms.backend.product.ProductService productService;
     @Autowired SaleRepository sales;
+    @Autowired SaleService saleService;
     @Autowired PasswordEncoder encoder;
     @Autowired SessionRegistry sessions;
     MockHttpSession session;
@@ -76,7 +77,8 @@ class SalesApiIntegrationTest {
 
     @Test
     void anonymousAccessIsForbidden() throws Exception {
-        for (String path : new String[]{"/api/sales", "/api/dashboard", "/api/reports/inventory",
+        for (String path : new String[]{"/api/sales", "/api/sales/my", "/api/dashboard",
+                "/api/dashboard/low-stock", "/api/reports/inventory", "/api/reports/low-stock",
                 "/api/reports/sales?startDate=2026-01-01&endDate=2026-01-02"}) {
             mvc.perform(get(path)).andExpect(status().isForbidden());
         }
@@ -140,11 +142,17 @@ class SalesApiIntegrationTest {
                 "test-only-not-a-login-hash", Role.STAFF));
         var own = sales.saveAndFlush(new Sale(new BigDecimal("10.00"), seller.getId()));
         var foreign = sales.saveAndFlush(new Sale(new BigDecimal("20.00"), other.getId()));
-        mvc.perform(get("/api/sales").session(session)).andExpect(status().isOk())
+        mvc.perform(get("/api/sales/my").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(own.getId().intValue()));
-        mvc.perform(get("/api/sales/" + own.getId()).session(session)).andExpect(status().isOk());
-        mvc.perform(get("/api/sales/" + foreign.getId()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/sales").session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/sales/" + own.getId()).session(session)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/sales/" + foreign.getId()).session(session)).andExpect(status().isForbidden());
+        // The own-detail endpoint needs its own Staff matcher in SecurityConfig.
+        assertEquals(own.getId(), saleService.getMySaleById(own.getId(), seller.getUsername()).id());
+        var ex = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> saleService.getMySaleById(foreign.getId(), seller.getUsername()));
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -185,13 +193,62 @@ class SalesApiIntegrationTest {
                 .content("{\"items\":[{\"productId\":" + p.getId() + ",\"quantity\":1}]}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.soldBy").value(seller.getId())).andReturn();
         Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
-        mvc.perform(get("/api/sales/" + id).session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/sales/my").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].items[0].quantity").value(org.hamcrest.Matchers.hasItem(1)));
+    }
+
+    @Test
+    void staffCanReadOperationalLowStockButNotAggregateReports() throws Exception {
+        login(Role.STAFF);
+        var low = product(2, 2);
+        var high = product(3, 2);
+        mvc.perform(get("/api/dashboard/low-stock").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.productId == " + low.getId() + ")].quantity")
+                        .value(org.hamcrest.Matchers.hasItem(2)))
+                .andExpect(jsonPath("$[?(@.productId == " + high.getId() + ")]").isEmpty())
+                .andExpect(jsonPath("$[?(@.productId == " + low.getId() + ")].inventoryValue").isEmpty());
+        for (String path : new String[]{"/api/dashboard", "/api/reports/inventory",
+                "/api/reports/low-stock", "/api/reports/sales?startDate=2026-01-01&endDate=2026-01-02"}) {
+            mvc.perform(get(path).session(session)).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void ownerCanReadAggregateDashboardAndReports() throws Exception {
+        login(Role.OWNER);
+        mvc.perform(get("/api/dashboard").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/reports/inventory").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/reports/low-stock").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/reports/sales").session(session).param("startDate", "2026-01-01")
+                .param("endDate", "2026-01-02")).andExpect(status().isOk());
+    }
+
+    @Test
+    void managerOwnDetailDoesNotExposeOtherSellers() throws Exception {
+        login(Role.MANAGER);
+        var other = users.saveAndFlush(new User("Other seller", "other_" + UUID.randomUUID(),
+                "test-only-not-a-login-hash", Role.STAFF));
+        var own = sales.saveAndFlush(new Sale(new BigDecimal("10.00"), seller.getId()));
+        var foreign = sales.saveAndFlush(new Sale(new BigDecimal("20.00"), other.getId()));
+        mvc.perform(get("/api/sales/my/" + own.getId()).session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/sales/my/" + foreign.getId()).session(session)).andExpect(status().isNotFound());
+    }
+
+    private Product product(int quantity, int threshold) {
+        var input = new com.isms.backend.product.dto.CreateProductRequest();
+        input.setSku("low_" + UUID.randomUUID());
+        input.setName("Low stock API test product");
+        input.setPrice(new BigDecimal("10.00"));
+        input.setQuantity(quantity);
+        input.setLowStockThreshold(threshold);
+        return productService.createProduct(input);
     }
 
     @Test
     void managerCanReadReportsButInvalidDatesAndUnknownSaleAreRejected() throws Exception {
         login(Role.MANAGER);
         mvc.perform(get("/api/reports/inventory").session(session)).andExpect(status().isOk());
+        mvc.perform(get("/api/reports/low-stock").session(session)).andExpect(status().isOk());
         mvc.perform(get("/api/reports/sales").session(session).param("startDate", "2026-02-01")
                 .param("endDate", "2026-01-01")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/reports/sales").session(session).param("startDate", "not-a-date")

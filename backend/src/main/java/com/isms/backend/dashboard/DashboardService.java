@@ -1,6 +1,8 @@
 package com.isms.backend.dashboard;
 
 import java.math.BigDecimal;
+import java.util.List;
+import com.isms.backend.reports.dto.LowStockItemResponse;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -22,6 +24,10 @@ public class DashboardService {
     public DashboardService(SaleRepository saleRepository, InventoryReportService inventoryReportService) {
         this.saleRepository = saleRepository;
         this.inventoryReportService = inventoryReportService;
+    }
+
+    public List<LowStockItemResponse> getLowStockProducts() {
+        return inventoryReportService.getLowStockProducts();
     }
 
     public DashboardResponse getDashboardSummary() {

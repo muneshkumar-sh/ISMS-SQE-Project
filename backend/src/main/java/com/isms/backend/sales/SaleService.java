@@ -127,6 +127,21 @@ public class SaleService {
         return toSaleResponse(sale);
     }
 
+    public List<SaleResponse> getMySales(String username) {
+        User viewer = activeViewer(username);
+        return saleRepository.findBySoldBy(viewer.getId()).stream()
+                .map(this::toSaleResponse).toList();
+    }
+
+    public SaleResponse getMySaleById(Long id, String username) {
+        User viewer = activeViewer(username);
+        Sale sale = saleRepository.findById(id)
+                .filter(s -> viewer.getId().equals(s.getSoldBy()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Sale not found with ID: " + id));
+        return toSaleResponse(sale);
+    }
+
     private User activeViewer(String username) {
         return userRepository.findByUsername(username).filter(User::isActive)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,

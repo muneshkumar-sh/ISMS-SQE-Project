@@ -1,6 +1,8 @@
 package com.isms.backend.reports;
 
 import java.math.BigDecimal;
+import java.util.List;
+import com.isms.backend.reports.dto.LowStockItemResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Sort;
@@ -15,6 +17,14 @@ public class InventoryReportService {
 
     public InventoryReportService(ProductRepository productRepository) {
         this.productRepository = productRepository;
+    }
+
+    public List<LowStockItemResponse> getLowStockProducts() {
+        return getInventoryReport().products().stream()
+                .filter(InventoryItemResponse::lowStock)
+                .map(p -> new LowStockItemResponse(p.productId(), p.sku(), p.name(),
+                        p.quantity(), p.lowStockThreshold()))
+                .toList();
     }
 
     public InventoryReportResponse getInventoryReport() {

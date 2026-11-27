@@ -1,6 +1,8 @@
 package com.isms.backend.reports;
 
 import java.time.LocalDate;
+import java.util.List;
+import com.isms.backend.reports.dto.LowStockItemResponse;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +30,11 @@ public class ReportController {
     @GetMapping("/inventory")
     public ResponseEntity<InventoryReportResponse> getInventoryReport() {
         return ResponseEntity.ok(inventoryReportService.getInventoryReport());
+    }
+
+    @GetMapping("/low-stock")
+    public ResponseEntity<List<LowStockItemResponse>> getLowStockReport() {
+        return ResponseEntity.ok(inventoryReportService.getLowStockProducts());
     }
 
     @GetMapping("/sales")
