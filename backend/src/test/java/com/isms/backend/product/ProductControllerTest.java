@@ -1,6 +1,13 @@
+
 package com.isms.backend.product;
 
 import java.math.BigDecimal;
+
+import com.isms.backend.product.stock.StockMovementRepository;
+import com.isms.backend.product.stock.StockMovementType;
+import com.jayway.jsonpath.JsonPath;
+
+import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,18 +15,23 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.isms.backend.product.stock.StockMovementRepository;
-import com.isms.backend.product.stock.StockMovementType;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -27,10 +39,46 @@ class ProductControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
     @Autowired
     private ProductRepository productRepository;
+
     @Autowired
     private StockMovementRepository stockMovementRepository;
+
+    // Obtain a real CSRF token from the application's endpoint.
+    private RequestPostProcessor realCsrf() throws Exception {
+
+        MvcResult result = mockMvc.perform(
+                get("/api/auth/csrf")
+        )
+                .andExpect(status().isOk())
+                .andExpect(cookie().exists("XSRF-TOKEN"))
+                .andExpect(jsonPath("$.headerName")
+                        .value("X-XSRF-TOKEN"))
+                .andReturn();
+
+        Cookie csrfCookie = result.getResponse()
+                .getCookie("XSRF-TOKEN");
+
+        assertNotNull(csrfCookie);
+
+        String token = JsonPath.read(
+                result.getResponse().getContentAsString(),
+                "$.token"
+        );
+
+        assertNotNull(token);
+        assertFalse(token.isBlank());
+
+        return request -> {
+
+            request.setCookies(csrfCookie);
+            request.addHeader("X-XSRF-TOKEN", token);
+
+            return request;
+        };
+    }
 
     @Test
     void unauthenticatedUserCannotAccessProducts() throws Exception {
@@ -48,13 +96,12 @@ class ProductControllerTest {
     }
 
     @Test
-
     @Transactional
     @WithMockUser(username = "testuser")
     void authenticatedUserCanCreateProduct() throws Exception {
 
         mockMvc.perform(post("/api/products")
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -77,7 +124,7 @@ class ProductControllerTest {
     void shouldRejectProductWithInvalidData() throws Exception {
 
         mockMvc.perform(post("/api/products")
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -143,17 +190,17 @@ class ProductControllerTest {
         Product savedProduct = productRepository.saveAndFlush(product);
 
         mockMvc.perform(put("/api/products/" + savedProduct.getId())
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "sku": "UPDATE-101",
-                        "name": "Updated Product Name",
-                        "description": "Updated through controller test",
-                        "price": 1200.00,
-                        "lowStockThreshold": 3
-                    }
-                    """))
+                        {
+                            "sku": "UPDATE-101",
+                            "name": "Updated Product Name",
+                            "description": "Updated through controller test",
+                            "price": 1200.00,
+                            "lowStockThreshold": 3
+                        }
+                        """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Updated Product Name"))
                 .andExpect(jsonPath("$.price").value(1200.00))
@@ -165,7 +212,7 @@ class ProductControllerTest {
     void shouldReturnNotFoundWhenUpdatingNonExistingProduct() throws Exception {
 
         mockMvc.perform(put("/api/products/999999")
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -195,14 +242,15 @@ class ProductControllerTest {
         Product savedProduct = productRepository.saveAndFlush(product);
 
         mockMvc.perform(delete("/api/products/" + savedProduct.getId())
-                .with(csrf()))
+                .with(realCsrf()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
     @Transactional
     @WithMockUser(username = "testuser")
-    void shouldReturnConflictWhenDeletingProductWithStockHistory() throws Exception {
+    void shouldReturnConflictWhenDeletingProductWithStockHistory()
+            throws Exception {
 
         Product product = new Product();
         product.setSku("DELETE-HISTORY-101");
@@ -223,7 +271,7 @@ class ProductControllerTest {
         );
 
         mockMvc.perform(delete("/api/products/" + savedProduct.getId())
-                .with(csrf()))
+                .with(realCsrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
                         .value("Product with ID " + savedProduct.getId()
@@ -232,20 +280,22 @@ class ProductControllerTest {
 
     @Test
     @WithMockUser(username = "testuser")
-    void shouldReturnNotFoundWhenDeletingNonExistingProduct() throws Exception {
+    void shouldReturnNotFoundWhenDeletingNonExistingProduct()
+            throws Exception {
 
         mockMvc.perform(delete("/api/products/999999")
-                .with(csrf()))
+                .with(realCsrf()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     @Transactional
     @WithMockUser(username = "testuser")
-    void shouldRejectProductWithSkuExceeding50Characters() throws Exception {
+    void shouldRejectProductWithSkuExceeding50Characters()
+            throws Exception {
 
         mockMvc.perform(post("/api/products")
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -262,10 +312,11 @@ class ProductControllerTest {
     @Test
     @Transactional
     @WithMockUser(username = "testuser")
-    void shouldRejectProductWithNameExceeding150Characters() throws Exception {
+    void shouldRejectProductWithNameExceeding150Characters()
+            throws Exception {
 
         mockMvc.perform(post("/api/products")
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -282,7 +333,8 @@ class ProductControllerTest {
     @Test
     @Transactional
     @WithMockUser(username = "testuser")
-    void shouldRejectUpdateWithSkuExceeding50Characters() throws Exception {
+    void shouldRejectUpdateWithSkuExceeding50Characters()
+            throws Exception {
 
         Product product = new Product();
         product.setSku("UPDATE-201");
@@ -294,7 +346,7 @@ class ProductControllerTest {
         Product savedProduct = productRepository.saveAndFlush(product);
 
         mockMvc.perform(put("/api/products/" + savedProduct.getId())
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -310,7 +362,8 @@ class ProductControllerTest {
     @Test
     @Transactional
     @WithMockUser(username = "testuser")
-    void shouldRejectUpdateWithNameExceeding150Characters() throws Exception {
+    void shouldRejectUpdateWithNameExceeding150Characters()
+            throws Exception {
 
         Product product = new Product();
         product.setSku("UPDATE-202");
@@ -322,7 +375,7 @@ class ProductControllerTest {
         Product savedProduct = productRepository.saveAndFlush(product);
 
         mockMvc.perform(put("/api/products/" + savedProduct.getId())
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -352,14 +405,14 @@ class ProductControllerTest {
 
         mockMvc.perform(post(
                 "/api/products/" + savedProduct.getId() + "/stock/out")
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "quantityChange": 10,
-                        "reason": "Testing insufficient stock"
-                    }
-                    """))
+                        {
+                            "quantityChange": 10,
+                            "reason": "Testing insufficient stock"
+                        }
+                        """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message")
                         .value("Insufficient stock. Available quantity: 5"));
@@ -368,10 +421,9 @@ class ProductControllerTest {
                 .findById(savedProduct.getId())
                 .orElseThrow();
 
-        org.junit.jupiter.api.Assertions.assertEquals(
-                5, unchangedProduct.getQuantity());
+        assertEquals(5, unchangedProduct.getQuantity());
 
-        org.junit.jupiter.api.Assertions.assertEquals(
+        assertEquals(
                 0,
                 stockMovementRepository
                         .findByProductIdOrderByCreatedAtDesc(savedProduct.getId())
@@ -395,17 +447,16 @@ class ProductControllerTest {
 
         mockMvc.perform(post(
                 "/api/products/" + savedProduct.getId() + "/stock/in")
-                .with(csrf())
+                .with(realCsrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {
-                        "quantityChange": 5,
-                        "reason": "%s"
-                    }
-                    """.formatted("R".repeat(256))))
+                        {
+                            "quantityChange": 5,
+                            "reason": "%s"
+                        }
+                        """.formatted("R".repeat(256))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.reason")
                         .value("Reason must not exceed 255 characters."));
     }
-
 }

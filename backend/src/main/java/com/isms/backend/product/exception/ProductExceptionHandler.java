@@ -1,3 +1,4 @@
+
 package com.isms.backend.product.exception;
 
 import java.util.HashMap;
@@ -9,7 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "com.isms.backend.product")
 public class ProductExceptionHandler {
 
     @ExceptionHandler(ProductNotFoundException.class)
@@ -68,6 +69,4 @@ public class ProductExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
-
-
 }
