@@ -1,0 +1,762 @@
+
+package com.isms.backend.user;
+
+import com.jayway.jsonpath.JsonPath;
+
+import jakarta.servlet.http.Cookie;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+
+import org.springframework.mock.web.MockHttpSession;
+
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class UserApiIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private SessionRegistry sessionRegistry;
+
+    private static final String PASSWORD =
+            "UserApiPassword123!";
+
+    private static final String NEW_PASSWORD =
+            "UpdatedApiPassword456!";
+
+    private User owner;
+    private User staff;
+
+    private MockHttpSession ownerSession;
+
+    private final List<String> testUsernames =
+            new ArrayList<>();
+
+    private final List<MockHttpSession> testSessions =
+            new ArrayList<>();
+
+    private final List<String> sessionIds =
+            new ArrayList<>();
+
+    // ==============================
+    // TEST SETUP
+    // ==============================
+
+    @BeforeEach
+    void setUp() throws Exception {
+
+        owner = createTestUser("owner", Role.OWNER);
+
+        staff = createTestUser("staff", Role.STAFF);
+
+        ownerSession = loginSuccessfully(
+                owner.getUsername(),
+                PASSWORD
+        );
+    }
+
+    @AfterEach
+    void cleanUp() {
+
+        for (String sessionId : sessionIds) {
+
+            sessionRegistry.removeSessionInformation(
+                    sessionId
+            );
+        }
+
+        for (MockHttpSession session : testSessions) {
+
+            if (!session.isInvalid()) {
+                session.invalidate();
+            }
+        }
+
+        for (String username : testUsernames) {
+
+            userRepository.findByUsername(username)
+                    .ifPresent(userRepository::delete);
+        }
+
+        sessionIds.clear();
+        testSessions.clear();
+        testUsernames.clear();
+    }
+
+    // ==============================
+    // HELPER METHODS
+    // ==============================
+
+    private String uniqueUsername(String prefix) {
+
+        String username =
+                "api_" + prefix + "_" + UUID.randomUUID();
+
+        testUsernames.add(username);
+
+        return username;
+    }
+
+    private User createTestUser(
+            String prefix,
+            Role role) {
+
+        User user = new User(
+                "API Test " + prefix,
+                uniqueUsername(prefix),
+                passwordEncoder.encode(PASSWORD),
+                role
+        );
+
+        return userRepository.saveAndFlush(user);
+    }
+
+    private RequestPostProcessor realCsrf(
+            MockHttpSession session)
+            throws Exception {
+
+        var request = get("/api/auth/csrf");
+
+        if (session != null) {
+            request.session(session);
+        }
+
+        MvcResult result = mockMvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(cookie().exists("XSRF-TOKEN"))
+                .andExpect(
+                        jsonPath("$.headerName")
+                                .value("X-XSRF-TOKEN")
+                )
+                .andReturn();
+
+        Cookie csrfCookie = result.getResponse()
+                .getCookie("XSRF-TOKEN");
+
+        assertNotNull(csrfCookie);
+
+        String token = JsonPath.read(
+                result.getResponse().getContentAsString(),
+                "$.token"
+        );
+
+        assertNotNull(token);
+        assertFalse(token.isBlank());
+
+        return httpRequest -> {
+
+            httpRequest.setCookies(csrfCookie);
+
+            httpRequest.addHeader(
+                    "X-XSRF-TOKEN",
+                    token
+            );
+
+            return httpRequest;
+        };
+    }
+
+    private MockHttpSession loginSuccessfully(
+            String username,
+            String password)
+            throws Exception {
+
+        MvcResult result = mockMvc.perform(
+                        post("/api/auth/login")
+                                .with(realCsrf(null))
+                                .contentType("application/json")
+                                .content("""
+                                        {
+                                            "username": "%s",
+                                            "password": "%s"
+                                        }
+                                        """.formatted(
+                                                username,
+                                                password
+                                        ))
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.username")
+                                .value(username)
+                )
+                .andReturn();
+
+        MockHttpSession session =
+                (MockHttpSession) result.getRequest()
+                        .getSession(false);
+
+        assertNotNull(session);
+
+        testSessions.add(session);
+        sessionIds.add(session.getId());
+
+        return session;
+    }
+
+    private String createUserBody(
+            String fullName,
+            String username,
+            String password,
+            Role role) {
+
+        return """
+                {
+                    "fullName": "%s",
+                    "username": "%s",
+                    "password": "%s",
+                    "role": "%s"
+                }
+                """.formatted(
+                        fullName,
+                        username,
+                        password,
+                        role.name()
+                );
+    }
+
+    private void assertSafeUserResponse(
+            Map<String, Object> response) {
+
+        assertEquals(
+                Set.of(
+                        "id",
+                        "fullName",
+                        "username",
+                        "role",
+                        "active",
+                        "createdAt"
+                ),
+                response.keySet()
+        );
+
+        assertFalse(response.containsKey("password"));
+
+        assertFalse(response.containsKey("passwordHash"));
+    }
+
+    // ==============================
+    // API-01: CREATE STAFF
+    // ==============================
+
+    @Test
+    void shouldCreateStaffAccountThroughApi()
+            throws Exception {
+
+        String username = uniqueUsername("new_staff");
+
+        MvcResult result = mockMvc.perform(
+                        post("/api/users")
+                                .session(ownerSession)
+                                .with(realCsrf(ownerSession))
+                                .contentType("application/json")
+                                .content(createUserBody(
+                                        "New Staff",
+                                        username,
+                                        PASSWORD,
+                                        Role.STAFF
+                                ))
+                )
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(
+                        jsonPath("$.fullName")
+                                .value("New Staff")
+                )
+                .andExpect(
+                        jsonPath("$.username")
+                                .value(username)
+                )
+                .andExpect(
+                        jsonPath("$.role").value("STAFF")
+                )
+                .andExpect(
+                        jsonPath("$.active").value(true)
+                )
+                .andExpect(
+                        jsonPath("$.createdAt").exists()
+                )
+                .andExpect(
+                        jsonPath("$.password").doesNotExist()
+                )
+                .andExpect(
+                        jsonPath("$.passwordHash").doesNotExist()
+                )
+                .andReturn();
+
+        User savedUser = userRepository
+                .findByUsername(username)
+                .orElseThrow();
+
+        Number responseId = JsonPath.read(
+                result.getResponse().getContentAsString(),
+                "$.id"
+        );
+
+        assertEquals(
+                savedUser.getId().longValue(),
+                responseId.longValue()
+        );
+
+        assertEquals(Role.STAFF, savedUser.getRole());
+
+        assertTrue(savedUser.isActive());
+
+        assertNotEquals(
+                PASSWORD,
+                savedUser.getPasswordHash()
+        );
+
+        assertTrue(
+                passwordEncoder.matches(
+                        PASSWORD,
+                        savedUser.getPasswordHash()
+                )
+        );
+    }
+
+    // ==============================
+    // API-02: CREATE MANAGER
+    // ==============================
+
+    @Test
+    void shouldCreateManagerAccountThroughApi()
+            throws Exception {
+
+        String username = uniqueUsername("new_manager");
+
+        mockMvc.perform(
+                        post("/api/users")
+                                .session(ownerSession)
+                                .with(realCsrf(ownerSession))
+                                .contentType("application/json")
+                                .content(createUserBody(
+                                        "New Manager",
+                                        username,
+                                        PASSWORD,
+                                        Role.MANAGER
+                                ))
+                )
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(
+                        jsonPath("$.fullName")
+                                .value("New Manager")
+                )
+                .andExpect(
+                        jsonPath("$.username")
+                                .value(username)
+                )
+                .andExpect(
+                        jsonPath("$.role").value("MANAGER")
+                )
+                .andExpect(
+                        jsonPath("$.active").value(true)
+                )
+                .andExpect(
+                        jsonPath("$.passwordHash").doesNotExist()
+                );
+
+        User savedUser = userRepository
+                .findByUsername(username)
+                .orElseThrow();
+
+        assertEquals(Role.MANAGER, savedUser.getRole());
+
+        assertTrue(savedUser.isActive());
+
+        assertTrue(
+                passwordEncoder.matches(
+                        PASSWORD,
+                        savedUser.getPasswordHash()
+                )
+        );
+    }
+
+    // ==============================
+    // API-03: RETRIEVE ALL USERS
+    // ==============================
+
+    @Test
+    void shouldRetrieveAllUsersThroughApi()
+            throws Exception {
+
+        User manager = createTestUser(
+                "manager",
+                Role.MANAGER
+        );
+
+        MvcResult result = mockMvc.perform(
+                        get("/api/users")
+                                .session(ownerSession)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andReturn();
+
+        List<Map<String, Object>> users = JsonPath.read(
+                result.getResponse().getContentAsString(),
+                "$"
+        );
+
+        List<String> usernames = users.stream()
+                .map(user -> (String) user.get("username"))
+                .toList();
+
+        assertTrue(
+                usernames.contains(owner.getUsername())
+        );
+
+        assertTrue(
+                usernames.contains(staff.getUsername())
+        );
+
+        assertTrue(
+                usernames.contains(manager.getUsername())
+        );
+
+        List<Long> ids = users.stream()
+                .map(user ->
+                        ((Number) user.get("id")).longValue()
+                )
+                .toList();
+
+        List<Long> sortedIds = ids.stream()
+                .sorted()
+                .toList();
+
+        assertEquals(sortedIds, ids);
+
+        for (Map<String, Object> user : users) {
+
+            assertSafeUserResponse(user);
+        }
+    }
+
+    // ==============================
+    // API-04: RETRIEVE USER BY ID
+    // ==============================
+
+    @Test
+    void shouldRetrieveUserByIdThroughApi()
+            throws Exception {
+
+        mockMvc.perform(
+                        get("/api/users/{id}", staff.getId())
+                                .session(ownerSession)
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.id")
+                                .value(staff.getId().longValue())
+                )
+                .andExpect(
+                        jsonPath("$.fullName")
+                                .value(staff.getFullName())
+                )
+                .andExpect(
+                        jsonPath("$.username")
+                                .value(staff.getUsername())
+                )
+                .andExpect(
+                        jsonPath("$.role").value("STAFF")
+                )
+                .andExpect(
+                        jsonPath("$.active").value(true)
+                )
+                .andExpect(
+                        jsonPath("$.createdAt").exists()
+                )
+                .andExpect(
+                        jsonPath("$.password").doesNotExist()
+                )
+                .andExpect(
+                        jsonPath("$.passwordHash").doesNotExist()
+                );
+    }
+
+    // ==============================
+    // API-05: UPDATE USER
+    // ==============================
+
+    @Test
+    void shouldUpdateUserThroughApi()
+            throws Exception {
+
+        String originalHash = staff.getPasswordHash();
+
+        mockMvc.perform(
+                        put("/api/users/{id}", staff.getId())
+                                .session(ownerSession)
+                                .with(realCsrf(ownerSession))
+                                .contentType("application/json")
+                                .content("""
+                                        {
+                                            "fullName": "Updated Staff",
+                                            "role": "MANAGER",
+                                            "password": "%s"
+                                        }
+                                        """.formatted(
+                                                NEW_PASSWORD
+                                        ))
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.fullName")
+                                .value("Updated Staff")
+                )
+                .andExpect(
+                        jsonPath("$.username")
+                                .value(staff.getUsername())
+                )
+                .andExpect(
+                        jsonPath("$.role").value("MANAGER")
+                )
+                .andExpect(
+                        jsonPath("$.active").value(true)
+                )
+                .andExpect(
+                        jsonPath("$.passwordHash").doesNotExist()
+                );
+
+        User updatedUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertEquals(
+                "Updated Staff",
+                updatedUser.getFullName()
+        );
+
+        assertEquals(
+                Role.MANAGER,
+                updatedUser.getRole()
+        );
+
+        assertEquals(
+                staff.getUsername(),
+                updatedUser.getUsername()
+        );
+
+        assertNotEquals(
+                originalHash,
+                updatedUser.getPasswordHash()
+        );
+
+        assertNotEquals(
+                NEW_PASSWORD,
+                updatedUser.getPasswordHash()
+        );
+
+        assertTrue(
+                passwordEncoder.matches(
+                        NEW_PASSWORD,
+                        updatedUser.getPasswordHash()
+                )
+        );
+    }
+
+    // ==============================
+    // API-06: DEACTIVATE USER
+    // ==============================
+
+    @Test
+    void shouldDeactivateUserThroughApi()
+            throws Exception {
+
+        mockMvc.perform(
+                        patch(
+                                "/api/users/{id}/status",
+                                staff.getId()
+                        )
+                                .session(ownerSession)
+                                .with(realCsrf(ownerSession))
+                                .contentType("application/json")
+                                .content("""
+                                        {
+                                            "active": false
+                                        }
+                                        """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.active").value(false)
+                )
+                .andExpect(
+                        jsonPath("$.username")
+                                .value(staff.getUsername())
+                )
+                .andExpect(
+                        jsonPath("$.role").value("STAFF")
+                );
+
+        User updatedUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertFalse(updatedUser.isActive());
+
+        assertEquals(
+                staff.getPasswordHash(),
+                updatedUser.getPasswordHash()
+        );
+    }
+
+    // ==============================
+    // API-07: REACTIVATE USER
+    // ==============================
+
+    @Test
+    void shouldReactivateUserThroughApi()
+            throws Exception {
+
+        staff.setActive(false);
+
+        userRepository.saveAndFlush(staff);
+
+        assertFalse(
+                userRepository.findById(staff.getId())
+                        .orElseThrow()
+                        .isActive()
+        );
+
+        mockMvc.perform(
+                        patch(
+                                "/api/users/{id}/status",
+                                staff.getId()
+                        )
+                                .session(ownerSession)
+                                .with(realCsrf(ownerSession))
+                                .contentType("application/json")
+                                .content("""
+                                        {
+                                            "active": true
+                                        }
+                                        """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.active").value(true)
+                )
+                .andExpect(
+                        jsonPath("$.username")
+                                .value(staff.getUsername())
+                )
+                .andExpect(
+                        jsonPath("$.role").value("STAFF")
+                );
+
+        User updatedUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertTrue(updatedUser.isActive());
+
+        assertEquals(
+                staff.getPasswordHash(),
+                updatedUser.getPasswordHash()
+        );
+    }
+
+    // ==============================
+    // API-08: SENSITIVE DATA EXPOSURE
+    // ==============================
+
+    @Test
+    void shouldNeverExposeSensitiveUserFields()
+            throws Exception {
+
+        MvcResult singleResult = mockMvc.perform(
+                        get("/api/users/{id}", staff.getId())
+                                .session(ownerSession)
+                )
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String singleResponse = singleResult
+                .getResponse()
+                .getContentAsString();
+
+        Map<String, Object> user = JsonPath.read(
+                singleResponse,
+                "$"
+        );
+
+        assertSafeUserResponse(user);
+
+        assertFalse(singleResponse.contains(PASSWORD));
+
+        assertFalse(
+                singleResponse.contains(
+                        staff.getPasswordHash()
+                )
+        );
+
+        MvcResult listResult = mockMvc.perform(
+                        get("/api/users")
+                                .session(ownerSession)
+                )
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String listResponse = listResult
+                .getResponse()
+                .getContentAsString();
+
+        List<Map<String, Object>> users = JsonPath.read(
+                listResponse,
+                "$"
+        );
+
+        assertFalse(users.isEmpty());
+
+        for (Map<String, Object> response : users) {
+
+            assertSafeUserResponse(response);
+        }
+
+        assertFalse(listResponse.contains(PASSWORD));
+
+        assertFalse(
+                listResponse.contains(
+                        staff.getPasswordHash()
+                )
+        );
+
+        assertFalse(
+                listResponse.contains(
+                        owner.getPasswordHash()
+                )
+        );
+    }
+}
