@@ -88,7 +88,7 @@ class ProductControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void authenticatedUserCanAccessProducts() throws Exception {
 
         mockMvc.perform(get("/api/products"))
@@ -97,7 +97,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void authenticatedUserCanCreateProduct() throws Exception {
 
         mockMvc.perform(post("/api/products")
@@ -120,7 +120,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldRejectProductWithInvalidData() throws Exception {
 
         mockMvc.perform(post("/api/products")
@@ -140,7 +140,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void authenticatedUserCanGetProductById() throws Exception {
 
         Product product = new Product();
@@ -159,7 +159,7 @@ class ProductControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldReturnNotFoundForNonExistingProduct() throws Exception {
 
         mockMvc.perform(get("/api/products/999999"))
@@ -167,7 +167,7 @@ class ProductControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void authenticatedUserCanGetAllProducts() throws Exception {
 
         mockMvc.perform(get("/api/products"))
@@ -177,7 +177,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void authenticatedUserCanUpdateProduct() throws Exception {
 
         Product product = new Product();
@@ -208,7 +208,7 @@ class ProductControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldReturnNotFoundWhenUpdatingNonExistingProduct() throws Exception {
 
         mockMvc.perform(put("/api/products/999999")
@@ -229,7 +229,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void authenticatedUserCanDeleteProduct() throws Exception {
 
         Product product = new Product();
@@ -248,7 +248,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldReturnConflictWhenDeletingProductWithStockHistory()
             throws Exception {
 
@@ -279,7 +279,7 @@ class ProductControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldReturnNotFoundWhenDeletingNonExistingProduct()
             throws Exception {
 
@@ -290,7 +290,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldRejectProductWithSkuExceeding50Characters()
             throws Exception {
 
@@ -311,7 +311,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldRejectProductWithNameExceeding150Characters()
             throws Exception {
 
@@ -332,7 +332,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldRejectUpdateWithSkuExceeding50Characters()
             throws Exception {
 
@@ -361,7 +361,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldRejectUpdateWithNameExceeding150Characters()
             throws Exception {
 
@@ -390,7 +390,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldReturnBadRequestWhenStockWithdrawalExceedsAvailableQuantity()
             throws Exception {
 
@@ -432,7 +432,7 @@ class ProductControllerTest {
 
     @Test
     @Transactional
-    @WithMockUser(username = "testuser")
+    @WithMockUser(username = "testuser", roles = "MANAGER")
     void shouldRejectStockMovementReasonExceeding255Characters()
             throws Exception {
 
@@ -458,5 +458,160 @@ class ProductControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.reason")
                         .value("Reason must not exceed 255 characters."));
+    }
+
+    // ==========================================
+    // Role-Based Authorization Tests
+    // ==========================================
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void ownerCanViewProducts() throws Exception {
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCanViewProducts() throws Exception {
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional
+    @WithMockUser(roles = "OWNER")
+    void ownerCanCreateProduct() throws Exception {
+        mockMvc.perform(post("/api/products")
+                .with(realCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "sku": "RBAC-OWNER-001",
+                            "name": "Authorization Test Product",
+                            "price": 500.00,
+                            "quantity": 10,
+                            "lowStockThreshold": 2
+                        }
+                        """))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotCreateProduct() throws Exception {
+        mockMvc.perform(post("/api/products")
+                .with(realCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "sku": "RBAC-STAFF-001",
+                            "name": "Unauthorized Product",
+                            "price": 500.00,
+                            "quantity": 10,
+                            "lowStockThreshold": 2
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotUpdateProduct() throws Exception {
+        mockMvc.perform(put("/api/products/1")
+                .with(realCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "sku": "RBAC-001",
+                            "name": "Unauthorized Update",
+                            "price": 500.00,
+                            "lowStockThreshold": 2
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotDeleteProduct() throws Exception {
+        mockMvc.perform(delete("/api/products/1")
+                .with(realCsrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotPerformStockIn() throws Exception {
+        mockMvc.perform(post("/api/products/1/stock/in")
+                .with(realCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "quantity": 5,
+                            "reason": "Unauthorized stock in"
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotPerformStockOut() throws Exception {
+        mockMvc.perform(post("/api/products/1/stock/out")
+                .with(realCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "quantity": 5,
+                            "reason": "Unauthorized stock out"
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotAdjustStock() throws Exception {
+        mockMvc.perform(post("/api/products/1/stock/adjust")
+                .with(realCsrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "quantity": 5,
+                            "reason": "Unauthorized adjustment"
+                        }
+                        """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    void staffCannotViewStockMovementHistory() throws Exception {
+        mockMvc.perform(get("/api/products/1/stock/movements"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void unknownRoleCannotAccessProducts() throws Exception {
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MANAGER")
+    void managerCannotCreateProductWithoutCsrf() throws Exception {
+        mockMvc.perform(post("/api/products")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "OWNER")
+    void ownerCannotAccessUnspecifiedEndpoint() throws Exception {
+        mockMvc.perform(get("/api/unknown-endpoint"))
+                .andExpect(status().isForbidden());
     }
 }
