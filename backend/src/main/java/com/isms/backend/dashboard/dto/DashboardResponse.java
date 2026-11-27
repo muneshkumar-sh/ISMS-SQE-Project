@@ -7,7 +7,12 @@ public record DashboardResponse(
     Long totalSales,
     BigDecimal totalRevenue,
     Long todaySales,
-    BigDecimal todayRevenue
+    BigDecimal todayRevenue,
+    long totalProducts,
+    long totalUnits,
+    long lowStockProducts,
+    long outOfStockProducts,
+    BigDecimal inventoryValue
 
 ) {
 }

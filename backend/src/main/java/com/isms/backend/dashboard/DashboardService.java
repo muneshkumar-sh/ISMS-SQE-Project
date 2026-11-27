@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.isms.backend.dashboard.dto.DashboardResponse;
 import com.isms.backend.sales.SaleRepository;
+import com.isms.backend.reports.InventoryReportService;
 
 @Service
 @Transactional(readOnly = true)
@@ -16,8 +17,11 @@ public class DashboardService {
 
     private final SaleRepository saleRepository;
 
-    public DashboardService(SaleRepository saleRepository) {
+    private final InventoryReportService inventoryReportService;
+
+    public DashboardService(SaleRepository saleRepository, InventoryReportService inventoryReportService) {
         this.saleRepository = saleRepository;
+        this.inventoryReportService = inventoryReportService;
     }
 
     public DashboardResponse getDashboardSummary() {
@@ -41,11 +45,18 @@ public class DashboardService {
         BigDecimal todayRevenue =
                 saleRepository.calculateRevenueBetween(start, end);
 
+        var inventory = inventoryReportService.getInventoryReport();
+
         return new DashboardResponse(
                 totalSales,
                 totalRevenue,
                 todaySales,
-                todayRevenue
+                todayRevenue,
+                inventory.totalProducts(),
+                inventory.totalUnits(),
+                inventory.lowStockProducts(),
+                inventory.outOfStockProducts(),
+                inventory.inventoryValue()
         );
     }
 }

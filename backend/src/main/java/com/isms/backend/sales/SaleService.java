@@ -1,6 +1,16 @@
 package com.isms.backend.sales;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.TreeMap;
+import java.math.BigDecimal;
+
+import com.isms.backend.product.Product;
+import com.isms.backend.product.ProductRepository;
+import com.isms.backend.product.stock.StockService;
+import com.isms.backend.user.User;
+import com.isms.backend.user.UserRepository;
+import com.isms.backend.sales.dto.CreateSaleRequest;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,12 +27,85 @@ public class SaleService {
     private final SaleRepository saleRepository;
     private final SaleItemRepository saleItemRepository;
 
+    private final ProductRepository productRepository;
+    private final StockService stockService;
+    private final UserRepository userRepository;
+
+    private static final BigDecimal MAX_TOTAL = new BigDecimal("9999999999999999.99");
+
     public SaleService(
             SaleRepository saleRepository,
-            SaleItemRepository saleItemRepository) {
+            SaleItemRepository saleItemRepository,
+            ProductRepository productRepository,
+            StockService stockService,
+            UserRepository userRepository) {
 
         this.saleRepository = saleRepository;
         this.saleItemRepository = saleItemRepository;
+        this.productRepository = productRepository;
+        this.stockService = stockService;
+        this.userRepository = userRepository;
+    }
+
+    @Transactional
+    public SaleResponse createSale(CreateSaleRequest request, String username) {
+        User seller = userRepository.findByUsernameForUpdate(username)
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Active seller account required"));
+
+        if (request == null || request.items() == null || request.items().isEmpty()) {
+            throw badRequest("At least one sale item is required");
+        }
+        // Combine duplicates and acquire product locks in ascending ID order.
+        var quantities = new TreeMap<Long, Integer>();
+        for (var item : request.items()) {
+            if (item == null || item.productId() == null || item.productId() <= 0
+                    || item.quantity() == null || item.quantity() <= 0) {
+                throw badRequest("Positive product ID and quantity are required");
+            }
+            try {
+                quantities.merge(item.productId(), item.quantity(), Math::addExact);
+            } catch (ArithmeticException ex) {
+                throw badRequest("Quantity exceeds the supported limit");
+            }
+        }
+
+        record Line(Long id, int quantity, BigDecimal price) {}
+        var lines = new ArrayList<Line>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (var entry : quantities.entrySet()) {
+            Product product = productRepository.findByIdForUpdate(entry.getKey())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Product not found: " + entry.getKey()));
+            if (product.getQuantity() < entry.getValue()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Insufficient stock for product " + product.getId());
+            }
+            // Never accept price or seller ID from the client.
+            BigDecimal price = product.getPrice();
+            total = total.add(price.multiply(BigDecimal.valueOf(entry.getValue())));
+            if (total.compareTo(MAX_TOTAL) > 0) {
+                throw badRequest("Sale total exceeds the supported limit");
+            }
+            lines.add(new Line(entry.getKey(), entry.getValue(), price));
+        }
+
+        Sale sale = saleRepository.save(new Sale(total, seller.getId()));
+        var items = new ArrayList<SaleItem>();
+        for (Line line : lines) {
+            // StockService joins this transaction and records the stock movement.
+            stockService.stockOut(line.id(), line.quantity(), "Sale #" + sale.getId());
+            items.add(new SaleItem(sale, line.id(), line.quantity(), line.price()));
+        }
+        List<SaleItemResponse> responses = saleItemRepository.saveAll(items).stream()
+                .map(this::toSaleItemResponse).toList();
+        return new SaleResponse(sale.getId(), sale.getTotalAmount(),
+                sale.getSaleDate(), sale.getSoldBy(), responses);
+    }
+
+    private ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
     public List<SaleResponse> getAllSales() {
@@ -43,7 +126,7 @@ public class SaleService {
         return toSaleResponse(sale);
     }
 
-    private SaleResponse toSaleResponse(Sale sale) {
+    public SaleResponse toSaleResponse(Sale sale) {
 
         List<SaleItemResponse> items =
                 saleItemRepository.findBySaleId(sale.getId())

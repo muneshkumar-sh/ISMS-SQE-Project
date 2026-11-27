@@ -2,6 +2,10 @@ package com.isms.backend.dashboard;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import com.isms.backend.reports.InventoryReportService;
+import com.isms.backend.reports.dto.InventoryReportResponse;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +23,15 @@ class DashboardServiceTest {
 
     @Mock
     private SaleRepository saleRepository;
+
+    @Mock
+    private InventoryReportService inventoryReportService;
+
+    @BeforeEach
+    void mockInventory() {
+        when(inventoryReportService.getInventoryReport()).thenReturn(
+                new InventoryReportResponse(3, 12, 2, 1, new BigDecimal("1000.00"), List.of()));
+    }
 
     @InjectMocks
     private DashboardService dashboardService;
@@ -47,6 +60,11 @@ class DashboardServiceTest {
         assertEquals(0L, result.totalSales());
         assertEquals(BigDecimal.ZERO, result.totalRevenue());
         assertEquals(0L, result.todaySales());
+        assertEquals(3L, result.totalProducts());
+        assertEquals(12L, result.totalUnits());
+        assertEquals(2L, result.lowStockProducts());
+        assertEquals(1L, result.outOfStockProducts());
+        assertEquals(new BigDecimal("1000.00"), result.inventoryValue());
         assertEquals(BigDecimal.ZERO, result.todayRevenue());
     }
 

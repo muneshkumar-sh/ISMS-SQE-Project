@@ -1,6 +1,12 @@
 package com.isms.backend.sales;
 
 import java.util.List;
+import java.net.URI;
+import java.security.Principal;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import com.isms.backend.sales.dto.CreateSaleRequest;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +24,13 @@ public class SaleController {
 
     public SaleController(SaleService saleService) {
         this.saleService = saleService;
+    }
+
+    @PostMapping
+    public ResponseEntity<SaleResponse> createSale(
+            @Valid @RequestBody CreateSaleRequest request, Principal principal) {
+        SaleResponse sale = saleService.createSale(request, principal.getName());
+        return ResponseEntity.created(URI.create("/api/sales/" + sale.id())).body(sale);
     }
 
     @GetMapping

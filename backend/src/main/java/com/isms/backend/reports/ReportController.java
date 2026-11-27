@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.isms.backend.reports.dto.SalesReportResponse;
+import com.isms.backend.reports.dto.InventoryReportResponse;
 
 @RestController
 @RequestMapping("/api/reports")
@@ -17,8 +18,16 @@ public class ReportController {
 
     private final ReportService reportService;
 
-    public ReportController(ReportService reportService) {
+    private final InventoryReportService inventoryReportService;
+
+    public ReportController(ReportService reportService, InventoryReportService inventoryReportService) {
         this.reportService = reportService;
+        this.inventoryReportService = inventoryReportService;
+    }
+
+    @GetMapping("/inventory")
+    public ResponseEntity<InventoryReportResponse> getInventoryReport() {
+        return ResponseEntity.ok(inventoryReportService.getInventoryReport());
     }
 
     @GetMapping("/sales")

@@ -47,6 +47,10 @@ public class ReportService {
                     "Start date cannot be after end date");
         }
 
+        if (startDate.getYear() < 1000 || endDate.getYear() > 9999
+                || endDate.equals(LocalDate.of(9999, 12, 31))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported date range");
+        }
         LocalDateTime start = startDate.atStartOfDay();
         LocalDateTime end = endDate.plusDays(1).atStartOfDay();
 
@@ -55,7 +59,7 @@ public class ReportService {
                         start, end);
 
         List<SaleResponse> saleResponses = sales.stream()
-                .map(sale -> saleService.getSaleById(sale.getId()))
+                .map(saleService::toSaleResponse)
                 .toList();
 
         BigDecimal totalRevenue = sales.stream()
