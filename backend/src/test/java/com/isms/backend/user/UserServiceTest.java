@@ -1,6 +1,14 @@
 
 package com.isms.backend.user;
 
+import com.isms.backend.user.dto.UpdateUserRequest;
+import com.isms.backend.user.exception.UserNotFoundException;
+
+import org.springframework.data.domain.Sort;
+
+import java.util.List;
+import java.util.Optional;
+
 import com.isms.backend.security.SessionRevocationService;
 
 import com.isms.backend.user.dto.CreateUserRequest;
@@ -23,6 +31,7 @@ import java.sql.SQLException;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class UserServiceTest {
@@ -510,4 +519,480 @@ class UserServiceTest {
 
         verifyNoInteractions(sessionRevocationService);
     }
+
+    private User createExistingUser(
+        Long id,
+        String username,
+        Role role) {
+
+    User user = new User(
+            "Test User",
+            username,
+            PASSWORD_HASH,
+            role
+    );
+
+    ReflectionTestUtils.setField(user, "id", id);
+
+        user.onCreate();
+
+        return user;
+    }
+
+    private User mockExistingUserForUpdate(Role role) {
+
+        User user = createExistingUser(
+                1L,
+                USERNAME,
+                role
+        );
+
+        when(userRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(user));
+
+        return user;
+    }
+
+    private void mockSuccessfulUpdate() {
+
+        when(userRepository.save(any(User.class)))
+                .thenAnswer(invocation ->
+                        invocation.getArgument(0)
+                );
+    }
+
+
+    // UT-13: Retrieve all users
+    @Test
+    void shouldRetrieveAllUsers() {
+
+        User staff = createExistingUser(
+                1L,
+                "test_staff",
+                Role.STAFF
+        );
+
+        User manager = createExistingUser(
+                2L,
+                "test_manager",
+                Role.MANAGER
+        );
+
+        Sort expectedSort =
+                Sort.by(Sort.Direction.ASC, "id");
+
+        when(userRepository.findAll(expectedSort))
+                .thenReturn(List.of(staff, manager));
+
+        List<UserResponse> responses =
+                userService.getAllUsers();
+
+        assertEquals(2, responses.size());
+
+        assertEquals(1L, responses.get(0).id());
+        assertEquals("test_staff", responses.get(0).username());
+        assertEquals(Role.STAFF, responses.get(0).role());
+
+        assertEquals(2L, responses.get(1).id());
+        assertEquals("test_manager", responses.get(1).username());
+        assertEquals(Role.MANAGER, responses.get(1).role());
+
+        verify(userRepository).findAll(expectedSort);
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-14: Retrieve an empty user list
+    @Test
+    void shouldReturnEmptyUserList() {
+
+        Sort expectedSort =
+                Sort.by(Sort.Direction.ASC, "id");
+
+        when(userRepository.findAll(expectedSort))
+                .thenReturn(List.of());
+
+        List<UserResponse> responses =
+                userService.getAllUsers();
+
+        assertNotNull(responses);
+
+        assertTrue(responses.isEmpty());
+
+        verify(userRepository).findAll(expectedSort);
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-15: Retrieve a specific user
+    @Test
+    void shouldRetrieveUserById() {
+
+        User user = createExistingUser(
+                1L,
+                USERNAME,
+                Role.STAFF
+        );
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+
+        UserResponse response =
+                userService.getUserById(1L);
+
+        assertEquals(1L, response.id());
+
+        assertEquals("Test User", response.fullName());
+
+        assertEquals(USERNAME, response.username());
+
+        assertEquals(Role.STAFF, response.role());
+
+        assertTrue(response.active());
+
+        assertEquals(
+                user.getCreatedAt(),
+                response.createdAt()
+        );
+
+        verify(userRepository).findById(1L);
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-16: Retrieve a nonexistent user
+    @Test
+    void shouldRejectRetrievalOfNonexistentUser() {
+
+        when(userRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        UserNotFoundException exception =
+                assertThrows(
+                        UserNotFoundException.class,
+                        () -> userService.getUserById(999L)
+                );
+
+        assertEquals(
+                "User not found with ID: 999",
+                exception.getMessage()
+        );
+
+        verify(userRepository).findById(999L);
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-17: Update full name without revoking sessions
+    @Test
+    void shouldUpdateFullNameWithoutRevokingSessions() {
+
+        User user =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        mockSuccessfulUpdate();
+
+        UserResponse response = userService.updateUser(
+                1L,
+                new UpdateUserRequest(
+                        "  Updated Staff Name  ",
+                        Role.STAFF,
+                        null
+                )
+        );
+
+        assertEquals(
+                "Updated Staff Name",
+                response.fullName()
+        );
+
+        assertEquals(
+                "Updated Staff Name",
+                user.getFullName()
+        );
+
+        assertEquals(Role.STAFF, response.role());
+
+        assertEquals(USERNAME, response.username());
+
+        assertEquals(
+                PASSWORD_HASH,
+                user.getPasswordHash()
+        );
+
+        assertTrue(response.active());
+
+        verify(userRepository).findByIdForUpdate(1L);
+
+        verify(userRepository).save(user);
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-18: Update role and request session revocation
+    @Test
+    void shouldUpdateRoleAndRequestSessionRevocation() {
+
+        User user =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        mockSuccessfulUpdate();
+
+        UserResponse response = userService.updateUser(
+                1L,
+                new UpdateUserRequest(
+                        "Test User",
+                        Role.MANAGER,
+                        null
+                )
+        );
+
+        assertEquals(Role.MANAGER, response.role());
+
+        assertEquals(Role.MANAGER, user.getRole());
+
+        assertEquals(
+                PASSWORD_HASH,
+                user.getPasswordHash()
+        );
+
+        verify(userRepository).findByIdForUpdate(1L);
+
+        verify(userRepository).save(user);
+
+        verify(sessionRevocationService)
+                .revokeSessionsAfterCommit(USERNAME);
+
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    // UT-19: Update password and request session revocation
+    @Test
+    void shouldUpdatePasswordAndRequestSessionRevocation() {
+
+        User user =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        String newPassword = "UpdatedPassword456!";
+
+        String newPasswordHash = "updated-mocked-hash";
+
+        when(passwordEncoder.encode(newPassword))
+                .thenReturn(newPasswordHash);
+
+        mockSuccessfulUpdate();
+
+        UserResponse response = userService.updateUser(
+                1L,
+                new UpdateUserRequest(
+                        "Test User",
+                        Role.STAFF,
+                        newPassword
+                )
+        );
+
+        assertNotNull(response);
+
+        assertEquals(Role.STAFF, response.role());
+
+        assertEquals(
+                newPasswordHash,
+                user.getPasswordHash()
+        );
+
+        assertNotEquals(
+                newPassword,
+                user.getPasswordHash()
+        );
+
+        assertNotEquals(
+                PASSWORD_HASH,
+                user.getPasswordHash()
+        );
+
+        verify(passwordEncoder).encode(newPassword);
+
+        verify(userRepository).findByIdForUpdate(1L);
+
+        verify(userRepository).save(user);
+
+        verify(sessionRevocationService)
+                .revokeSessionsAfterCommit(USERNAME);
+    }
+
+    // UT-20: Reject OWNER demotion
+    @Test
+    void shouldRejectOwnerDemotion() {
+
+        User owner =
+                mockExistingUserForUpdate(Role.OWNER);
+
+        InvalidUserOperationException exception =
+                assertThrows(
+                        InvalidUserOperationException.class,
+                        () -> userService.updateUser(
+                                1L,
+                                new UpdateUserRequest(
+                                        "Test User",
+                                        Role.MANAGER,
+                                        null
+                                )
+                        )
+                );
+
+        assertEquals(
+                "OWNER account cannot be demoted",
+                exception.getMessage()
+        );
+
+        assertEquals(Role.OWNER, owner.getRole());
+
+        verify(userRepository).findByIdForUpdate(1L);
+
+        verify(userRepository, never())
+                .save(any(User.class));
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-21: Reject promotion to OWNER
+    @Test
+    void shouldRejectPromotionToOwner() {
+
+        User staff =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        InvalidUserOperationException exception =
+                assertThrows(
+                        InvalidUserOperationException.class,
+                        () -> userService.updateUser(
+                                1L,
+                                new UpdateUserRequest(
+                                        "Test User",
+                                        Role.OWNER,
+                                        null
+                                )
+                        )
+                );
+
+        assertEquals(
+                "Promoting a user to OWNER is not allowed",
+                exception.getMessage()
+        );
+
+        assertEquals(Role.STAFF, staff.getRole());
+
+        verify(userRepository).findByIdForUpdate(1L);
+
+        verify(userRepository, never())
+                .save(any(User.class));
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-22: Reject update of a nonexistent user
+    @Test
+    void shouldRejectUpdateOfNonexistentUser() {
+
+        when(userRepository.findByIdForUpdate(999L))
+                .thenReturn(Optional.empty());
+
+        UserNotFoundException exception =
+                assertThrows(
+                        UserNotFoundException.class,
+                        () -> userService.updateUser(
+                                999L,
+                                new UpdateUserRequest(
+                                        "Updated User",
+                                        Role.STAFF,
+                                        null
+                                )
+                        )
+                );
+
+        assertEquals(
+                "User not found with ID: 999",
+                exception.getMessage()
+        );
+
+        verify(userRepository).findByIdForUpdate(999L);
+
+        verify(userRepository, never())
+                .save(any(User.class));
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-28: Reject invalid password during update
+    @Test
+    void shouldRejectInvalidPasswordDuringUpdate() {
+
+        User user =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        InvalidUserInputException exception =
+                assertThrows(
+                        InvalidUserInputException.class,
+                        () -> userService.updateUser(
+                                1L,
+                                new UpdateUserRequest(
+                                        "Updated User",
+                                        Role.MANAGER,
+                                        "short"
+                                )
+                        )
+                );
+
+        assertEquals(
+                "Password must contain at least 12 characters",
+                exception.getMessage()
+        );
+
+        // Verify the original account remains unchanged
+        assertEquals("Test User", user.getFullName());
+
+        assertEquals(Role.STAFF, user.getRole());
+
+        assertEquals(
+                PASSWORD_HASH,
+                user.getPasswordHash()
+        );
+
+        assertTrue(user.isActive());
+
+        verify(userRepository).findByIdForUpdate(1L);
+
+        verify(userRepository, never())
+                .save(any(User.class));
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
 }
