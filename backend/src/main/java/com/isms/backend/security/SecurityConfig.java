@@ -53,38 +53,71 @@ public class SecurityConfig {
                 .csrfTokenRepository(csrfTokenRepository)
             )
             .authorizeHttpRequests(auth -> auth
+
+                // Authentication
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf")
                     .permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login")
                     .permitAll()
+                .requestMatchers("/api/auth/me", "/api/auth/logout")
+                    .authenticated()
+
+                // User management
                 .requestMatchers("/api/users", "/api/users/**")
                     .hasRole("OWNER")
-                .anyRequest()
-                    .authenticated()
-            )
-            .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-                .maximumSessions(-1)
-                .sessionRegistry(sessionRegistry)
-                .expiredSessionStrategy(event -> {
 
-                    HttpServletResponse response =
-                            event.getResponse();
+                // Stock management
+                .requestMatchers("/api/products/*/stock/**")
+                    .hasAnyRole("OWNER", "MANAGER")
 
-                    response.setStatus(
-                            HttpServletResponse.SC_FORBIDDEN
-                    );
+                // Product management
+                .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**")
+                    .hasAnyRole("OWNER", "MANAGER", "STAFF")
+                .requestMatchers("/api/products", "/api/products/**")
+                    .hasAnyRole("OWNER", "MANAGER")
 
-                    response.setContentType("application/json");
-                    response.setCharacterEncoding("UTF-8");
+                // Sales management
+                .requestMatchers(HttpMethod.POST, "/api/sales")
+                    .hasAnyRole("OWNER", "MANAGER", "STAFF")
 
-                    response.getWriter().write(
-                        "{\"message\":\"Session expired. Please login again.\"}"
-                    );
-                })
-            )
-            .formLogin(form -> form.disable())
-            .httpBasic(basic -> basic.disable());
+                .requestMatchers(HttpMethod.GET, "/api/sales/my")
+                    .hasAnyRole("OWNER", "MANAGER", "STAFF")
+
+                .requestMatchers(HttpMethod.GET, "/api/sales", "/api/sales/**")
+                    .hasAnyRole("OWNER", "MANAGER")
+
+                // Dashboard
+                .requestMatchers(HttpMethod.GET, "/api/dashboard/low-stock")
+                    .hasAnyRole("OWNER", "MANAGER", "STAFF")
+
+                .requestMatchers(HttpMethod.GET, "/api/dashboard", "/api/dashboard/**")
+                    .hasAnyRole("OWNER", "MANAGER")
+
+                // Reports
+                .requestMatchers("/api/reports", "/api/reports/**")
+                    .hasAnyRole("OWNER", "MANAGER")
+
+                // Deny unspecified endpoints
+                .anyRequest().denyAll()
+                )
+                .sessionManagement(session -> session
+                    .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                    .maximumSessions(-1)
+                    .sessionRegistry(sessionRegistry)
+                    .expiredSessionStrategy(event -> {
+                        HttpServletResponse response = event.getResponse();
+
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json");
+                        response.setCharacterEncoding("UTF-8");
+
+                        response.getWriter().write(
+                            "{\"message\":\"Session expired. Please login again.\"}"
+                        );
+                    })
+                )
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable());
 
         return http.build();
     }
