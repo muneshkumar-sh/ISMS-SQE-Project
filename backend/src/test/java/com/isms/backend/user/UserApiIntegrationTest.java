@@ -949,4 +949,195 @@ class UserApiIntegrationTest {
                 userRepository.count()
         );
     }
+
+        // ======================================
+        // PHASE 7B.2: UPDATE REQUEST VALIDATION
+        // ======================================
+
+        static Stream<Arguments> invalidUpdateRequests() {
+
+        return Stream.of(
+
+                // VAL-12: Missing full name
+                Arguments.of(
+                """
+                {
+                        "role": "MANAGER"
+                }
+                """,
+                "fullName",
+                "Validation failed"
+                ),
+
+                // VAL-13: Blank full name
+                Arguments.of(
+                """
+                {
+                        "fullName": "",
+                        "role": "MANAGER"
+                }
+                """,
+                "fullName",
+                "Validation failed"
+                ),
+
+                // VAL-14: Full name exceeds maximum length
+                Arguments.of(
+                """
+                {
+                        "fullName": "%s",
+                        "role": "MANAGER"
+                }
+                """.formatted("A".repeat(101)),
+                "fullName",
+                "Validation failed"
+                ),
+
+                // VAL-15: Missing role
+                Arguments.of(
+                """
+                {
+                        "fullName": "Updated User"
+                }
+                """,
+                "role",
+                "Validation failed"
+                ),
+
+                // VAL-16: Password below minimum length
+                Arguments.of(
+                """
+                {
+                        "fullName": "Updated User",
+                        "role": "MANAGER",
+                        "password": "%s"
+                }
+                """.formatted("P".repeat(11)),
+                "password",
+                "Validation failed"
+                ),
+
+                // VAL-17: Password above maximum length
+                Arguments.of(
+                """
+                {
+                        "fullName": "Updated User",
+                        "role": "MANAGER",
+                        "password": "%s"
+                }
+                """.formatted("P".repeat(73)),
+                "password",
+                "Validation failed"
+                ),
+
+                // VAL-18: Empty password
+                Arguments.of(
+                """
+                {
+                        "fullName": "Updated User",
+                        "role": "MANAGER",
+                        "password": ""
+                }
+                """,
+                "password",
+                "Validation failed"
+                ),
+
+                // VAL-19: Password containing only spaces
+                Arguments.of(
+                """
+                {
+                        "fullName": "Updated User",
+                        "role": "MANAGER",
+                        "password": "%s"
+                }
+                """.formatted(" ".repeat(12)),
+                null,
+                "Password must contain at least 12 characters"
+                )
+        );
+        }
+
+        @ParameterizedTest
+        @MethodSource("invalidUpdateRequests")
+        void shouldRejectInvalidUpdateRequests(
+                String requestBody,
+                String expectedField,
+                String expectedMessage
+        ) throws Exception {
+
+        User originalUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        long usersBefore = userRepository.count();
+
+        var result = mockMvc.perform(
+                put("/api/users/{id}", staff.getId())
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(requestBody)
+        )
+        .andExpect(status().isBadRequest())
+        .andExpect(
+                jsonPath("$.message")
+                        .value(expectedMessage)
+        );
+
+        if (expectedField != null) {
+
+                result.andExpect(
+                        jsonPath("$.errors." + expectedField)
+                                .exists()
+                );
+
+        } else {
+
+                result.andExpect(
+                        jsonPath("$.errors").doesNotExist()
+                );
+        }
+
+        User unchangedUser = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertAll(
+                () -> assertEquals(
+                        originalUser.getFullName(),
+                        unchangedUser.getFullName()
+                ),
+
+                () -> assertEquals(
+                        originalUser.getUsername(),
+                        unchangedUser.getUsername()
+                ),
+
+                () -> assertEquals(
+                        originalUser.getRole(),
+                        unchangedUser.getRole()
+                ),
+
+                () -> assertEquals(
+                        originalUser.getPasswordHash(),
+                        unchangedUser.getPasswordHash()
+                ),
+
+                () -> assertEquals(
+                        originalUser.isActive(),
+                        unchangedUser.isActive()
+                ),
+
+                () -> assertEquals(
+                        originalUser.getCreatedAt(),
+                        unchangedUser.getCreatedAt()
+                ),
+
+                () -> assertEquals(
+                        usersBefore,
+                        userRepository.count()
+                )
+        );
+        }
 }
