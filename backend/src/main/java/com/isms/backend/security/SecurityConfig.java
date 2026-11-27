@@ -1,7 +1,8 @@
 
 package com.isms.backend.security;
 
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.csrf.CsrfException;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +16,8 @@ import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
 public class SecurityConfig {
@@ -51,6 +54,30 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf
                 .csrfTokenRepository(csrfTokenRepository)
+            )
+            .exceptionHandling(exceptions -> exceptions
+
+                .authenticationEntryPoint(
+                    (request, response, exception) ->
+                        SecurityErrorWriter.write(
+                            request,
+                            response,
+                            HttpStatus.FORBIDDEN,
+                            "Authentication required. Please login."
+                        )
+                )
+
+                .accessDeniedHandler(
+                    (request, response, exception) ->
+                        SecurityErrorWriter.write(
+                            request,
+                            response,
+                            HttpStatus.FORBIDDEN,
+                            exception instanceof CsrfException
+                                ? "Invalid or missing CSRF token"
+                                : "Access denied"
+                        )
+                )
             )
             .authorizeHttpRequests(auth -> auth
 
@@ -104,17 +131,14 @@ public class SecurityConfig {
                     .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                     .maximumSessions(-1)
                     .sessionRegistry(sessionRegistry)
-                    .expiredSessionStrategy(event -> {
-                        HttpServletResponse response = event.getResponse();
-
-                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                        response.setContentType("application/json");
-                        response.setCharacterEncoding("UTF-8");
-
-                        response.getWriter().write(
-                            "{\"message\":\"Session expired. Please login again.\"}"
-                        );
-                    })
+                    .expiredSessionStrategy(event ->
+                        SecurityErrorWriter.write(
+                            event.getRequest(),
+                            event.getResponse(),
+                            HttpStatus.FORBIDDEN,
+                            "Session expired. Please login again."
+                        )
+                    )
                 )
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());

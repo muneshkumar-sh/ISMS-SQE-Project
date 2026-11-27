@@ -1,5 +1,12 @@
 package com.isms.backend.user.exception;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+import com.isms.backend.common.exception.ApiErrorResponse;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -7,51 +14,61 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 @RestControllerAdvice(basePackages = "com.isms.backend.user")
 public class UserExceptionHandler {
 
     @ExceptionHandler(UserNotFoundException.class)
-    public ResponseEntity<Map<String, String>> handleUserNotFound(
-            UserNotFoundException exception) {
+    public ResponseEntity<ApiErrorResponse> handleUserNotFound(
+            UserNotFoundException exception,
+            HttpServletRequest request) {
 
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(Map.of("message", exception.getMessage()));
+        return buildResponse(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage(),
+                request
+        );
     }
 
     @ExceptionHandler(DuplicateUsernameException.class)
-    public ResponseEntity<Map<String, String>> handleDuplicateUsername(
-            DuplicateUsernameException exception) {
+    public ResponseEntity<ApiErrorResponse> handleDuplicateUsername(
+            DuplicateUsernameException exception,
+            HttpServletRequest request) {
 
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(Map.of("message", exception.getMessage()));
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                exception.getMessage(),
+                request
+        );
     }
 
     @ExceptionHandler(InvalidUserOperationException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidOperation(
-            InvalidUserOperationException exception) {
+    public ResponseEntity<ApiErrorResponse> handleInvalidOperation(
+            InvalidUserOperationException exception,
+            HttpServletRequest request) {
 
-        return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
-                .body(Map.of("message", exception.getMessage()));
+        return buildResponse(
+                HttpStatus.FORBIDDEN,
+                exception.getMessage(),
+                request
+        );
     }
 
     @ExceptionHandler(InvalidUserInputException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidInput(
-            InvalidUserInputException exception) {
+    public ResponseEntity<ApiErrorResponse> handleInvalidInput(
+            InvalidUserInputException exception,
+            HttpServletRequest request) {
 
-        return ResponseEntity
-                .badRequest()
-                .body(Map.of("message", exception.getMessage()));
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                exception.getMessage(),
+                request
+        );
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidation(
-            MethodArgumentNotValidException exception) {
+    public ResponseEntity<ApiErrorResponse> handleValidation(
+            MethodArgumentNotValidException exception,
+            HttpServletRequest request) {
 
         Map<String, String> errors = new LinkedHashMap<>();
 
@@ -62,22 +79,37 @@ public class UserExceptionHandler {
                         error.getDefaultMessage()
                 ));
 
-        Map<String, Object> response = new LinkedHashMap<>();
-
-        response.put("message", "Validation failed");
-        response.put("errors", errors);
-
-        return ResponseEntity.badRequest().body(response);
+        return ResponseEntity.badRequest().body(
+                ApiErrorResponse.validation(
+                        request.getRequestURI(),
+                        errors
+                )
+        );
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidJson(
-            HttpMessageNotReadableException exception) {
+    public ResponseEntity<ApiErrorResponse> handleInvalidJson(
+            HttpMessageNotReadableException exception,
+            HttpServletRequest request) {
 
-        return ResponseEntity
-                .badRequest()
-                .body(Map.of(
-                        "message", "Invalid request body or field value"
-                ));
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                "Invalid request body or field value",
+                request
+        );
+    }
+
+    private ResponseEntity<ApiErrorResponse> buildResponse(
+            HttpStatus status,
+            String message,
+            HttpServletRequest request) {
+
+        return ResponseEntity.status(status).body(
+                ApiErrorResponse.of(
+                        status,
+                        message,
+                        request.getRequestURI()
+                )
+        );
     }
 }
