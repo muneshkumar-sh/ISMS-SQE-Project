@@ -1569,4 +1569,203 @@ class UserApiIntegrationTest {
                 )
         );
         }
+
+        // ======================================
+        // PHASE 7D: BUSINESS RULES AND ERRORS
+        // ======================================
+
+        @Test
+        void shouldRejectDuplicateUsernameThroughApi()
+                throws Exception {
+
+        long usersBefore = userRepository.count();
+
+        mockMvc.perform(
+                post("/api/users")
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(createUserBody(
+                                "Duplicate User",
+                                staff.getUsername(),
+                                PASSWORD,
+                                Role.STAFF
+                        ))
+        )
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message")
+                .value("Username already exists"));
+
+        assertEquals(usersBefore, userRepository.count());
+        }
+
+        @Test
+        void shouldRejectCreatingAnotherOwnerThroughApi()
+                throws Exception {
+
+        String username = uniqueUsername("new_owner");
+
+        long usersBefore = userRepository.count();
+
+        mockMvc.perform(
+                post("/api/users")
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content(createUserBody(
+                                "Another Owner",
+                                username,
+                                PASSWORD,
+                                Role.OWNER
+                        ))
+        )
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message")
+                .value("Creating another OWNER account is not allowed"));
+
+        assertEquals(usersBefore, userRepository.count());
+        assertTrue(userRepository.findByUsername(username).isEmpty());
+        }
+
+        @Test
+        void shouldRejectOwnerDemotionThroughApi()
+                throws Exception {
+
+        mockMvc.perform(
+                put("/api/users/{id}", owner.getId())
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                        "fullName": "Demoted Owner",
+                                        "role": "MANAGER"
+                                }
+                                """)
+        )
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message")
+                .value("OWNER account cannot be demoted"));
+
+        User unchangedOwner = userRepository
+                .findById(owner.getId())
+                .orElseThrow();
+
+        assertEquals(Role.OWNER, unchangedOwner.getRole());
+        assertEquals(owner.getFullName(), unchangedOwner.getFullName());
+        }
+
+        @Test
+        void shouldRejectPromotionToOwnerThroughApi()
+                throws Exception {
+
+        mockMvc.perform(
+                put("/api/users/{id}", staff.getId())
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                        "fullName": "Promoted Staff",
+                                        "role": "OWNER"
+                                }
+                                """)
+        )
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message")
+                .value("Promoting a user to OWNER is not allowed"));
+
+        User unchangedStaff = userRepository
+                .findById(staff.getId())
+                .orElseThrow();
+
+        assertEquals(Role.STAFF, unchangedStaff.getRole());
+        assertEquals(staff.getFullName(), unchangedStaff.getFullName());
+        }
+
+        @Test
+        void shouldRejectOwnerDeactivationThroughApi()
+                throws Exception {
+
+        mockMvc.perform(
+                patch("/api/users/{id}/status", owner.getId())
+                        .session(ownerSession)
+                        .with(realCsrf(ownerSession))
+                        .contentType("application/json")
+                        .content("""
+                                {"active": false}
+                                """)
+        )
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message")
+                .value("OWNER account cannot be deactivated"));
+
+        User unchangedOwner = userRepository
+                .findById(owner.getId())
+                .orElseThrow();
+
+        assertTrue(unchangedOwner.isActive());
+        }
+
+        static Stream<String> nonexistentUserOperations() {
+
+        return Stream.of(
+                "GET",
+                "UPDATE",
+                "STATUS"
+        );
+        }
+
+        @ParameterizedTest
+        @MethodSource("nonexistentUserOperations")
+        void shouldReturnNotFoundForNonexistentUser(
+                String operation
+        ) throws Exception {
+
+        Long nonexistentId = Long.MAX_VALUE;
+
+        assertFalse(userRepository.existsById(nonexistentId));
+
+        long usersBefore = userRepository.count();
+
+        var request = switch (operation) {
+
+                case "GET" -> get(
+                        "/api/users/{id}", nonexistentId
+                );
+
+                case "UPDATE" -> put(
+                        "/api/users/{id}", nonexistentId
+                )
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                "fullName": "Missing User",
+                                "role": "STAFF"
+                                }
+                                """);
+
+                case "STATUS" -> patch(
+                        "/api/users/{id}/status", nonexistentId
+                )
+                        .contentType("application/json")
+                        .content("""
+                                {"active": false}
+                                """);
+
+                default -> throw new IllegalArgumentException(
+                        "Unknown operation"
+                );
+        };
+
+        mockMvc.perform(
+                request.session(ownerSession)
+                        .with(realCsrf(ownerSession))
+        )
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.message")
+                .value("User not found with ID: " + nonexistentId));
+
+        assertEquals(usersBefore, userRepository.count());
+        }
 }
