@@ -44,13 +44,20 @@ class AuthControllerTest {
     private SessionRegistry sessionRegistry;
 
     // Test 1: Unauthenticated access must be rejected
-    @Test
-    void unauthenticatedUserCannotAccessMe()
-            throws Exception {
+        @Test
+        void unauthenticatedUserCannotAccessMe()
+                throws Exception {
 
         mockMvc.perform(get("/api/auth/me"))
-                .andExpect(status().isForbidden());
-    }
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Forbidden"))
+                .andExpect(jsonPath("$.message").value("Authentication required. Please login."))
+                .andExpect(jsonPath("$.path").value("/api/auth/me"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+        }
 
     // Test 2: Owner can login with valid credentials
     @Test
