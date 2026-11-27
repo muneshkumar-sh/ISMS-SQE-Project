@@ -1,6 +1,7 @@
 
 package com.isms.backend.user;
 
+import com.isms.backend.user.dto.UpdateUserStatusRequest;
 import com.isms.backend.user.dto.UpdateUserRequest;
 import com.isms.backend.user.exception.UserNotFoundException;
 
@@ -994,5 +995,201 @@ class UserServiceTest {
                 sessionRevocationService
         );
     }
+
+
+    // UT-23: Deactivate an active account
+    @Test
+    void shouldDeactivateActiveAccount() {
+
+        User user =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        assertTrue(user.isActive());
+
+        mockSuccessfulUpdate();
+
+        UserResponse response =
+                userService.updateUserStatus(
+                        1L,
+                        new UpdateUserStatusRequest(false)
+                );
+
+        assertFalse(response.active());
+
+        assertFalse(user.isActive());
+
+        assertEquals(Role.STAFF, response.role());
+
+        assertEquals(USERNAME, response.username());
+
+        assertEquals(
+                PASSWORD_HASH,
+                user.getPasswordHash()
+        );
+
+        verify(userRepository)
+                .findByIdForUpdate(1L);
+
+        verify(userRepository)
+                .save(user);
+
+        verify(sessionRevocationService)
+                .revokeSessionsAfterCommit(USERNAME);
+
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    // UT-24: Reactivate an inactive account
+    @Test
+    void shouldReactivateInactiveAccount() {
+
+        User user =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        user.setActive(false);
+
+        assertFalse(user.isActive());
+
+        mockSuccessfulUpdate();
+
+        UserResponse response =
+                userService.updateUserStatus(
+                        1L,
+                        new UpdateUserStatusRequest(true)
+                );
+
+        assertTrue(response.active());
+
+        assertTrue(user.isActive());
+
+        assertEquals(Role.STAFF, response.role());
+
+        assertEquals(USERNAME, response.username());
+
+        assertEquals(
+                PASSWORD_HASH,
+                user.getPasswordHash()
+        );
+
+        verify(userRepository)
+                .findByIdForUpdate(1L);
+
+        verify(userRepository)
+                .save(user);
+
+        verify(sessionRevocationService)
+                .revokeSessionsAfterCommit(USERNAME);
+
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    // UT-25: Reject OWNER deactivation
+    @Test
+    void shouldRejectOwnerDeactivation() {
+
+        User owner =
+                mockExistingUserForUpdate(Role.OWNER);
+
+        InvalidUserOperationException exception =
+                assertThrows(
+                        InvalidUserOperationException.class,
+                        () -> userService.updateUserStatus(
+                                1L,
+                                new UpdateUserStatusRequest(false)
+                        )
+                );
+
+        assertEquals(
+                "OWNER account cannot be deactivated",
+                exception.getMessage()
+        );
+
+        assertTrue(owner.isActive());
+
+        assertEquals(Role.OWNER, owner.getRole());
+
+        verify(userRepository)
+                .findByIdForUpdate(1L);
+
+        verify(userRepository, never())
+                .save(any(User.class));
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-26: Preserve sessions when status is unchanged
+    @Test
+    void shouldPreserveSessionsWhenStatusIsUnchanged() {
+
+        User user =
+                mockExistingUserForUpdate(Role.STAFF);
+
+        mockSuccessfulUpdate();
+
+        UserResponse response =
+                userService.updateUserStatus(
+                        1L,
+                        new UpdateUserStatusRequest(true)
+                );
+
+        assertTrue(response.active());
+
+        assertTrue(user.isActive());
+
+        assertEquals(Role.STAFF, response.role());
+
+        assertEquals(
+                PASSWORD_HASH,
+                user.getPasswordHash()
+        );
+
+        verify(userRepository)
+                .findByIdForUpdate(1L);
+
+        verify(userRepository)
+                .save(user);
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
+    // UT-27: Reject status update of nonexistent user
+    @Test
+    void shouldRejectStatusUpdateOfNonexistentUser() {
+
+        when(userRepository.findByIdForUpdate(999L))
+                .thenReturn(Optional.empty());
+
+        UserNotFoundException exception =
+                assertThrows(
+                        UserNotFoundException.class,
+                        () -> userService.updateUserStatus(
+                                999L,
+                                new UpdateUserStatusRequest(false)
+                        )
+                );
+
+        assertEquals(
+                "User not found with ID: 999",
+                exception.getMessage()
+        );
+
+        verify(userRepository)
+                .findByIdForUpdate(999L);
+
+        verify(userRepository, never())
+                .save(any(User.class));
+
+        verifyNoInteractions(
+                passwordEncoder,
+                sessionRevocationService
+        );
+    }
+
 
 }
