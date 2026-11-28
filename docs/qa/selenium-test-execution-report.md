@@ -68,14 +68,14 @@ This does not establish that the entire system is defect-free.
 |---|---|---:|---:|---|
 | A | Selenium infrastructure | N/A | N/A | Completed |
 | B | Authentication and authorization | 21 | 21 | Completed |
-| C | Users, products and stock | 10 | 10 | In progress |
+| C | Users, products and stock | 16 | 16 | Completed |
 | D | Sales and reports | 0 | 0 | Pending |
 | E | Cross-browser regression | 0 | 0 | Pending |
 
 ## 8. Current Selenium Metrics
 
-- Executed: 31
-- Passed: 31
+- Executed: 37
+- Passed: 37
 - Failed: 0
 - Skipped: 0
 - Errors: 0
@@ -85,7 +85,7 @@ This does not establish that the entire system is defect-free.
 
 - Firefox execution is pending.
 - E2E database isolation verified through backend startup logs.
-- User and product tests passed; stock, sales and reports remain pending.
+- User, product and stock tests passed; sales and reports remain pending.
 - Frontend authorization tests do not establish direct API security.
 - Backend SRS gaps require separate verification.
 
@@ -182,10 +182,83 @@ No failures observed during this execution.
 ### Cumulative Results
 
 - Total executed test instances: 31
-- Passed: 31
+- Passed: 37
 - Failed: 0
 - Combined execution duration: 266.05 seconds
 
 Results are aggregated across two separate Chrome runs.
 A complete regression run remains pending.
+
+
+
+## 14. Batch C - Stock Management
+
+### Execution Summary
+
+| Field | Value |
+|---|---|
+| Date | 29 November 2026 |
+| Browser | Chrome |
+| Database | isms_e2e_db |
+| Executed | 6 |
+| Passed | 6 |
+| Failed | 0 |
+| Skipped | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+| Duration | 72.95 seconds |
+
+### Detailed Results
+
+| Test ID | Scenario | Expected Result | Status |
+|---|---|---|---|
+| STK-01 | Stock-in | Quantity increases from 20 to 30 | Passed |
+| STK-02 | Stock-out | Quantity decreases from 20 to 17 | Passed |
+| STK-03 | Insufficient stock | Rejected; quantity remains 20 | Passed |
+| STK-04 | Signed adjustment | Quantity decreases from 20 to 15 | Passed |
+| STK-05 | Movement history | Correct movement details recorded | Passed |
+| STK-06 | Low-stock alert | Product appears at threshold of 5 | Passed |
+
+### Evidence
+
+- e2e/reports/stock-chrome.html
+- e2e/pages/stock_page.py
+- e2e/tests/test_stock.py
+- Terminal execution summary
+- HTML report screenshot
+
+### Defects
+
+No failures observed during this execution.
+
+### Coverage Limitations
+
+- Insufficient stock rejection was verified through the UI.
+- Adjustment testing covers signed quantity changes.
+- Movement actor tracking is not covered.
+- Passing tests do not establish complete SRS compliance.
+
+### Batch C Final Results
+
+| Module | Executed | Passed | Failed |
+|---|---|---|---|
+| User Management | 5 | 5 | 0 |
+| Product Management | 5 | 5 | 0 |
+| Stock Management | 6 | 6 | 0 |
+| Total | 16 | 16 | 0 |
+
+Batch C execution duration: 174.02 seconds.
+
+### Updated Cumulative Selenium Results
+
+- Total executed test instances: 37
+- Passed: 37
+- Failed: 0
+- Skipped: 0
+- Errors: 0
+- Pass rate: 100%
+- Combined execution duration: 339.00 seconds
+
+Results are aggregated across three separate Chrome runs.
+Full regression and cross-browser testing remain pending.
 

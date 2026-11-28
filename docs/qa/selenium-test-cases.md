@@ -63,12 +63,12 @@ Use unique test records for each execution.
 | PRD-03 | Update product | Edit product information | Changes persist | FR08 | Passed |
 | PRD-04 | Duplicate SKU | Submit an existing SKU | Duplicate rejected | FR10 | Passed |
 | PRD-05 | Invalid product | Submit invalid product values | Validation prevents creation | FR10 | Passed |
-| STK-01 | Stock in | Add 10 units | Quantity increases by 10 | FR11 | Planned |
-| STK-02 | Stock out | Remove 3 units | Quantity decreases by 3 | FR12 | Planned |
-| STK-03 | Insufficient stock | Remove more than available | Rejected without stock change | FR14 | Planned |
-| STK-04 | Stock adjustment | Apply signed adjustment | Quantity changes correctly | FR13 (partial) | Planned |
-| STK-05 | Movement history | Open stock history | Recorded movement displayed | FR15 (partial) | Planned |
-| STK-06 | Low stock | Reduce quantity to threshold | Product appears in alerts | FR22 (partial) | Planned |
+| STK-01 | Stock in | Add 10 units | Quantity increases by 10 | FR11 | Passed |
+| STK-02 | Stock out | Remove 3 units | Quantity decreases by 3 | FR12 | Passed |
+| STK-03 | Insufficient stock | Remove more than available | Rejected without stock change | FR14 | Passed |
+| STK-04 | Stock adjustment | Apply signed adjustment | Quantity changes correctly | FR13 (partial) | Passed |
+| STK-05 | Movement history | Open stock history | Recorded movement displayed | FR15 (partial) | Passed |
+| STK-06 | Low stock | Reduce quantity to threshold | Product appears in alerts | FR22 (partial) | Passed |
 
 ## 4. Batch D - Sales and Reports
 
@@ -102,4 +102,5 @@ Movement history tests do not establish actor tracking.
 
 Product category, deactivation and active-product filtering
 require separate verification.
+
 
