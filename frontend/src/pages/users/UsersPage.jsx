@@ -6,6 +6,7 @@ import {
   UserX,
   Search,
   RefreshCw,
+  UserPlus,
 } from "lucide-react";
 
 import { getUsers } from "../../api/userApi";
@@ -15,6 +16,7 @@ import StatCard from "../../components/common/StatCard";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import ErrorMessage from "../../components/common/ErrorMessage";
 import UsersTable from "../../components/users/UsersTable";
+import UserForm from "../../components/users/UserForm";
 
 export default function UsersPage() {
   const [users, setUsers] = useState([]);
@@ -26,6 +28,10 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [success, setSuccess] = useState("");
 
   // Retrieve users from the backend.
   useEffect(() => {
@@ -62,6 +68,34 @@ export default function UsersPage() {
 
   function handleRefresh() {
     setRefreshKey((previous) => previous + 1);
+  }
+
+  function handleAddUser() {
+    setSelectedUser(null);
+    setSuccess("");
+    setFormOpen(true);
+  }
+
+  function handleEditUser(user) {
+    setSelectedUser(user);
+    setSuccess("");
+    setFormOpen(true);
+  }
+
+  function handleCloseForm() {
+    setFormOpen(false);
+    setSelectedUser(null);
+  }
+
+  function handleFormSuccess() {
+    setSuccess(
+      selectedUser
+        ? "User updated successfully."
+        : "User created successfully."
+    );
+
+    handleCloseForm();
+    handleRefresh();
   }
 
   function clearFilters() {
@@ -121,10 +155,22 @@ export default function UsersPage() {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-3">
+
+        <button
+          type="button"
+          onClick={handleAddUser}
+          disabled={loading || formOpen || Boolean(error)}
+          className="flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <UserPlus size={18} aria-hidden="true" />
+          Add User
+        </button>
+
         <button
           type="button"
           onClick={handleRefresh}
-          disabled={loading}
+          disabled={loading || formOpen}
           className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw
@@ -136,7 +182,26 @@ export default function UsersPage() {
           {loading ? "Refreshing..." : "Refresh"}
         </button>
 
+        </div>
+
       </div>
+
+      {success && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
+        >
+          <span>{success}</span>
+
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            className="cursor-pointer font-medium hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Loading state */}
       {loading && (
@@ -163,6 +228,15 @@ export default function UsersPage() {
       {/* User management content */}
       {!loading && !error && (
         <>
+
+          {formOpen && (
+            <UserForm
+              key={selectedUser?.id ?? "new"}
+              user={selectedUser}
+              onSuccess={handleFormSuccess}
+              onCancel={handleCloseForm}
+            />
+          )}
 
           {/* Statistics */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -309,7 +383,10 @@ export default function UsersPage() {
           </section>
 
           {/* User records */}
-          <UsersTable users={filteredUsers} />
+          <UsersTable
+            users={filteredUsers}
+            onEdit={formOpen ? undefined : handleEditUser}
+          />
 
         </>
       )}
@@ -317,3 +394,4 @@ export default function UsersPage() {
     </div>
   );
 }
+
