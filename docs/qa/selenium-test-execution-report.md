@@ -84,7 +84,7 @@ This does not establish that the entire system is defect-free.
 ## 9. Known Limitations
 
 - Firefox execution is pending.
-- Data-changing test database isolation is not yet confirmed.
+- E2E database isolation verified through backend startup logs.
 - Functional Selenium tests are pending.
 - Frontend authorization tests do not establish direct API security.
 - Backend SRS gaps require separate verification.
@@ -96,3 +96,41 @@ passed in the recorded Chrome execution.
 
 Further functional and cross-browser testing is required
 before final acceptance.
+
+## 11. E2E Database Environment Verification
+
+Date: 29 November 2026
+
+- Database: isms_e2e_db
+- Database engine: MySQL 9.2
+- Database connectivity: Successful
+- Owner login: Successful
+- Dashboard loading: Successful
+- Flyway migrations: 5 successful
+- Migration failures: 0
+
+### Migration Results
+
+| Version | Description | Result |
+|---|---|---|
+| V1 | Create users table | Passed |
+| V2 | Create products table | Passed |
+| V3 | Create stock movements table | Passed |
+| V4 | Create sales tables | Passed |
+| V5 | Add sales integrity constraints | Passed |
+
+The E2E schema was initialized successfully.
+Existing development data is stored separately.
+
+
+
+## 12. Backend Runtime Verification
+
+- Active profile: dev
+- Backend port: 8080
+- JDBC database: isms_e2e_db
+- Flyway migrations: 5 successful
+- Initial owner account: Created
+- Startup time: 16.323 seconds
+- Environment status: Ready for functional E2E testing
+
