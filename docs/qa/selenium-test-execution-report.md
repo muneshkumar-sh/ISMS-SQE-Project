@@ -365,4 +365,3 @@ No unresolved Selenium execution failures remain.
 - Personal sales history does not establish cross-user isolation.
 - Regression duration is not an application performance benchmark.
 - Passing tests do not establish complete SRS compliance.
-
