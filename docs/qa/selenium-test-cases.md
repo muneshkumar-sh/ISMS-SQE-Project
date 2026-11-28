@@ -102,5 +102,3 @@ Movement history tests do not establish actor tracking.
 
 Product category, deactivation and active-product filtering
 require separate verification.
-
-
