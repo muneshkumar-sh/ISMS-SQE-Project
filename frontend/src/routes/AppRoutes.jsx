@@ -4,6 +4,8 @@ import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
 import RoleRoute from "./RoleRoute";
 
+import CreateSalePage from "../pages/sales/CreateSalePage";
+
 import StockPage from "../pages/stock/StockPage";
 import StockHistoryPage from "../pages/stock/StockHistoryPage";
 import LowStockPage from "../pages/stock/LowStockPage";
@@ -82,7 +84,7 @@ export default function AppRoutes() {
 
           <Route
             path="/sales/new"
-            element={<ModulePlaceholder title="Create Sale" />}
+            element={<CreateSalePage />}
           />
 
           <Route
