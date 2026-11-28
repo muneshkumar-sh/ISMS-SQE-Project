@@ -8,8 +8,9 @@ import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
 import RoleRoute from "./RoleRoute";
 
+import ReportsPage from "../pages/reports/ReportsPage";
+
 import MainLayout from "../components/layout/MainLayout";
-import ModulePlaceholder from "../components/common/ModulePlaceholder";
 
 import LoginPage from "../pages/auth/LoginPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
@@ -138,7 +139,7 @@ export default function AppRoutes() {
 
             <Route
               path="/reports"
-              element={<ModulePlaceholder title="Reports" />}
+              element={<ReportsPage />}
             />
           </Route>
 
