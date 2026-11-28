@@ -4,6 +4,10 @@ import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
 import RoleRoute from "./RoleRoute";
 
+import StockPage from "../pages/stock/StockPage";
+import StockHistoryPage from "../pages/stock/StockHistoryPage";
+import LowStockPage from "../pages/stock/LowStockPage";
+
 import MainLayout from "../components/layout/MainLayout";
 import ModulePlaceholder from "../components/common/ModulePlaceholder";
 
@@ -68,7 +72,7 @@ export default function AppRoutes() {
 
           <Route
             path="/stock/low"
-            element={<ModulePlaceholder title="Low Stock Products" />}
+            element={<LowStockPage />}
           />
 
           <Route
@@ -105,12 +109,12 @@ export default function AppRoutes() {
 
             <Route
               path="/stock"
-              element={<ModulePlaceholder title="Stock Management" />}
+              element={<StockPage />}
             />
 
             <Route
               path="/stock/history"
-              element={<ModulePlaceholder title="Stock Movement History" />}
+              element={<StockHistoryPage />}
             />
 
             <Route

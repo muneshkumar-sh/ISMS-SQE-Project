@@ -1,5 +1,5 @@
-
 import { NavLink } from "react-router-dom";
+
 import {
   LayoutDashboard,
   Users,
@@ -8,11 +8,14 @@ import {
   ShoppingCart,
   BarChart3,
   Boxes,
+  AlertTriangle,
 } from "lucide-react";
 
 import useAuth from "../../hooks/useAuth";
+
 import {
   ROLES,
+  ALL_ROLES,
   MANAGEMENT_ROLES,
   OWNER_ROLES,
 } from "../../utils/constants";
@@ -22,10 +25,10 @@ const navigation = [
     title: "Dashboard",
     path: "/dashboard",
     icon: LayoutDashboard,
-    roles: [ROLES.OWNER, ROLES.MANAGER, ROLES.STAFF],
+    roles: ALL_ROLES,
   },
   {
-    title: "Users",
+    title: "User Management",
     path: "/users",
     icon: Users,
     roles: OWNER_ROLES,
@@ -34,7 +37,7 @@ const navigation = [
     title: "Products",
     path: "/products",
     icon: Package,
-    roles: [ROLES.OWNER, ROLES.MANAGER, ROLES.STAFF],
+    roles: ALL_ROLES,
   },
   {
     title: "Stock Management",
@@ -43,10 +46,20 @@ const navigation = [
     roles: MANAGEMENT_ROLES,
   },
   {
+    title: "Low Stock",
+    path: "/stock/low",
+    icon: AlertTriangle,
+    roles: ALL_ROLES,
+  },
+  {
     title: "Sales",
     path: "/sales",
     icon: ShoppingCart,
-    roles: [ROLES.OWNER, ROLES.MANAGER, ROLES.STAFF],
+    roles: [
+      ROLES.OWNER,
+      ROLES.MANAGER,
+      ROLES.STAFF,
+    ],
   },
   {
     title: "Reports",
@@ -57,65 +70,77 @@ const navigation = [
 ];
 
 export default function Sidebar() {
-  const { user, checkRole } = useAuth();
+  const { checkRole } = useAuth();
+
+  const visibleNavigation = navigation.filter(
+    (item) => checkRole(item.roles)
+  );
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col bg-sidebar text-white">
+    <aside className="flex h-full w-64 flex-col bg-sidebar text-white">
 
-      {/* Brand */}
-      <div className="flex h-20 items-center gap-3 border-b border-slate-700 px-6">
-        <div className="rounded-lg bg-primary p-2">
-          <Boxes size={25} />
+      {/* Application branding */}
+      <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
+
+        <div className="rounded-xl bg-primary p-2.5">
+          <Boxes size={26} aria-hidden="true" />
         </div>
 
         <div>
-          <h1 className="text-xl font-bold">ISMS</h1>
+          <h1 className="text-xl font-bold">
+            ISMS
+          </h1>
+
           <p className="text-xs text-slate-400">
             Inventory Management
           </p>
         </div>
+
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-2 overflow-y-auto px-4 py-6">
+      <nav
+        aria-label="Main navigation"
+        className="flex-1 space-y-2 overflow-y-auto px-4 py-6"
+      >
 
         <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
           Main Menu
         </p>
 
-        {navigation
-          .filter((item) => checkRole(item.roles))
-          .map((item) => {
-            const Icon = item.icon;
+        {visibleNavigation.map((item) => {
+          const Icon = item.icon;
 
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
-                    isActive
-                      ? "bg-primary text-white"
-                      : "text-slate-300 hover:bg-slate-700 hover:text-white"
-                  }`
-                }
-              >
-                <Icon size={19} />
-                {item.title}
-              </NavLink>
-            );
-          })}
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === "/stock"}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-primary text-white"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                }`
+              }
+            >
+              <Icon size={20} aria-hidden="true" />
+
+              <span>{item.title}</span>
+            </NavLink>
+          );
+        })}
 
       </nav>
 
-      {/* Footer */}
-      <div className="border-t border-slate-700 p-4">
-        <p className="truncate text-sm font-medium">
-          {user?.username || "User"}
+      {/* Sidebar footer */}
+      <div className="border-t border-white/10 px-6 py-4">
+        <p className="text-xs text-slate-400">
+          Inventory and Stock Management System
         </p>
 
-        <p className="mt-1 text-xs text-slate-400">
-          Inventory System
+        <p className="mt-1 text-xs text-slate-500">
+          Version 1.0
         </p>
       </div>
 
