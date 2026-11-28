@@ -53,16 +53,16 @@ Use unique test records for each execution.
 
 | ID | Scenario | Test action | Expected result | SRS | Status |
 |---|---|---|---|---|---|
-| USR-01 | Create user | Submit valid user details | User appears in table | FR04, FR05 | Planned |
-| USR-02 | Duplicate username | Submit an existing username | Duplicate rejected | FR05 | Planned |
-| USR-03 | Update user | Edit user information | Updated details persist | FR04 | Planned |
-| USR-04 | Account status | Deactivate and reactivate test user | Status changes correctly | FR04 | Planned |
-| USR-05 | User search | Search and filter users | Matching records displayed | Additional UI | Planned |
-| PRD-01 | Create product | Submit valid product details | Product appears in table | FR06 | Planned |
-| PRD-02 | Product search | Search by name or SKU | Matching product displayed | FR07 | Planned |
-| PRD-03 | Update product | Edit product information | Changes persist | FR08 | Planned |
-| PRD-04 | Duplicate SKU | Submit an existing SKU | Duplicate rejected | FR10 | Planned |
-| PRD-05 | Invalid product | Submit invalid product values | Validation prevents creation | FR10 | Planned |
+| USR-01 | Create user | Submit valid user details | User appears in table | FR04, FR05 | Passed |
+| USR-02 | Duplicate username | Submit an existing username | Duplicate rejected | FR05 | Passed |
+| USR-03 | Update user | Edit user information | Updated details persist | FR04 | Passed |
+| USR-04 | Account status | Deactivate and reactivate test user | Status changes correctly | FR04 | Passed |
+| USR-05 | User search | Search and filter users | Matching records displayed | Additional UI | Passed |
+| PRD-01 | Create product | Submit valid product details | Product appears in table | FR06 | Passed |
+| PRD-02 | Product search | Search by name or SKU | Matching product displayed | FR07 | Passed |
+| PRD-03 | Update product | Edit product information | Changes persist | FR08 | Passed |
+| PRD-04 | Duplicate SKU | Submit an existing SKU | Duplicate rejected | FR10 | Passed |
+| PRD-05 | Invalid product | Submit invalid product values | Validation prevents creation | FR10 | Passed |
 | STK-01 | Stock in | Add 10 units | Quantity increases by 10 | FR11 | Planned |
 | STK-02 | Stock out | Remove 3 units | Quantity decreases by 3 | FR12 | Planned |
 | STK-03 | Insufficient stock | Remove more than available | Rejected without stock change | FR14 | Planned |
@@ -102,3 +102,4 @@ Movement history tests do not establish actor tracking.
 
 Product category, deactivation and active-product filtering
 require separate verification.
+

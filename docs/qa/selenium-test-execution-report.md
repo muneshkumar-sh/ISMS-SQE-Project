@@ -68,14 +68,14 @@ This does not establish that the entire system is defect-free.
 |---|---|---:|---:|---|
 | A | Selenium infrastructure | N/A | N/A | Completed |
 | B | Authentication and authorization | 21 | 21 | Completed |
-| C | Users, products and stock | 0 | 0 | Pending |
+| C | Users, products and stock | 10 | 10 | In progress |
 | D | Sales and reports | 0 | 0 | Pending |
 | E | Cross-browser regression | 0 | 0 | Pending |
 
 ## 8. Current Selenium Metrics
 
-- Executed: 21
-- Passed: 21
+- Executed: 31
+- Passed: 31
 - Failed: 0
 - Skipped: 0
 - Errors: 0
@@ -85,7 +85,7 @@ This does not establish that the entire system is defect-free.
 
 - Firefox execution is pending.
 - E2E database isolation verified through backend startup logs.
-- Functional Selenium tests are pending.
+- User and product tests passed; stock, sales and reports remain pending.
 - Frontend authorization tests do not establish direct API security.
 - Backend SRS gaps require separate verification.
 
@@ -133,4 +133,59 @@ Existing development data is stored separately.
 - Initial owner account: Created
 - Startup time: 16.323 seconds
 - Environment status: Ready for functional E2E testing
+
+
+
+## 13. Batch C - User and Product Management
+
+### Execution Summary
+
+| Field | Value |
+|---|---|
+| Date | 29 November 2026 |
+| Browser | Chrome |
+| Database | isms_e2e_db |
+| Executed | 10 |
+| Passed | 10 |
+| Failed | 0 |
+| Skipped | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+| Duration | 101.07 seconds |
+
+### Detailed Results
+
+| Test ID | Scenario | Result |
+|---|---|---|
+| USR-01 | Create user | Passed |
+| USR-02 | Duplicate username | Passed |
+| USR-03 | Update user | Passed |
+| USR-04 | Deactivate and reactivate user | Passed |
+| USR-05 | Search and filter users | Passed |
+| PRD-01 | Create product | Passed |
+| PRD-02 | Search product | Passed |
+| PRD-03 | Update product | Passed |
+| PRD-04 | Duplicate SKU | Passed |
+| PRD-05 | Invalid product price | Passed |
+
+### Evidence
+
+- e2e/reports/users-products-chrome.html
+- e2e/tests/test_users.py
+- e2e/tests/test_products.py
+- Terminal execution summary
+
+### Defects
+
+No failures observed during this execution.
+
+### Cumulative Results
+
+- Total executed test instances: 31
+- Passed: 31
+- Failed: 0
+- Combined execution duration: 266.05 seconds
+
+Results are aggregated across two separate Chrome runs.
+A complete regression run remains pending.
 
