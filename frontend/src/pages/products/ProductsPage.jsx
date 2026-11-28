@@ -7,6 +7,9 @@ import {
   PackageX,
   Search,
   RefreshCw,
+  PackagePlus,
+  CheckCircle,
+  X,
 } from "lucide-react";
 
 import { getProducts } from "../../api/productApi";
@@ -16,8 +19,15 @@ import StatCard from "../../components/common/StatCard";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import ErrorMessage from "../../components/common/ErrorMessage";
 import ProductsTable from "../../components/products/ProductsTable";
+import ProductForm from "../../components/products/ProductForm";
+
+import useAuth from "../../hooks/useAuth";
+import { MANAGEMENT_ROLES } from "../../utils/constants";
 
 export default function ProductsPage() {
+  const { checkRole } = useAuth();
+  const canManage = checkRole(MANAGEMENT_ROLES);
+
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -25,6 +35,10 @@ export default function ProductsPage() {
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("ALL");
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [success, setSuccess] = useState("");
 
   // Retrieve products from the backend.
   useEffect(() => {
@@ -58,6 +72,39 @@ export default function ProductsPage() {
 
   function handleRefresh() {
     setRefreshKey((previous) => previous + 1);
+  }
+
+  function handleAddProduct() {
+    if (!canManage || formOpen || loading || error) return;
+
+    setSelectedProduct(null);
+    setSuccess("");
+    setFormOpen(true);
+  }
+
+  function handleEditProduct(product) {
+    if (!canManage || formOpen || loading || error) return;
+
+    setSelectedProduct(product);
+    setSuccess("");
+    setFormOpen(true);
+  }
+
+  function handleCloseForm() {
+    setFormOpen(false);
+    setSelectedProduct(null);
+  }
+
+  function handleFormSuccess(savedProduct) {
+    setSuccess(
+      selectedProduct
+        ? `Product "${savedProduct.name}" updated successfully.`
+        : `Product "${savedProduct.name}" created successfully.`
+    );
+
+    handleCloseForm();
+    setLoading(true);
+    handleRefresh();
   }
 
   function clearFilters() {
@@ -132,10 +179,22 @@ export default function ProductsPage() {
 
         <div className="flex flex-wrap items-center gap-3">
 
+          {canManage && (
+            <button
+              type="button"
+              onClick={handleAddProduct}
+              disabled={loading || formOpen || Boolean(error)}
+              className="flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <PackagePlus size={18} aria-hidden="true" />
+              Add Product
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleRefresh}
-            disabled={loading}
+            disabled={loading || formOpen}
             className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
@@ -150,6 +209,28 @@ export default function ProductsPage() {
         </div>
 
       </div>
+
+      {/* Success notification */}
+      {success && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle size={20} aria-hidden="true" />
+            <span>{success}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            aria-label="Dismiss success notification"
+            className="cursor-pointer rounded p-1 hover:bg-green-100"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Loading state */}
       {loading && (
@@ -175,6 +256,16 @@ export default function ProductsPage() {
 
       {!loading && !error && (
         <>
+
+          {/* Create and edit product form */}
+          {canManage && formOpen && (
+            <ProductForm
+              key={selectedProduct?.id ?? "new"}
+              product={selectedProduct}
+              onSuccess={handleFormSuccess}
+              onCancel={handleCloseForm}
+            />
+          )}
 
           {/* Statistics */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -311,7 +402,14 @@ export default function ProductsPage() {
           </section>
 
           {/* Product records */}
-          <ProductsTable products={filteredProducts} />
+          <ProductsTable
+            products={filteredProducts}
+            onEdit={
+              canManage && !formOpen
+                ? handleEditProduct
+                : undefined
+            }
+          />
 
         </>
       )}
@@ -319,3 +417,4 @@ export default function ProductsPage() {
     </div>
   );
 }
+
