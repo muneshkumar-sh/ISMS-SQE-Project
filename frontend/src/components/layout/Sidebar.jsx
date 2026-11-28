@@ -9,12 +9,13 @@ import {
   BarChart3,
   Boxes,
   AlertTriangle,
+  History,
+  Receipt,
 } from "lucide-react";
 
 import useAuth from "../../hooks/useAuth";
 
 import {
-  ROLES,
   ALL_ROLES,
   MANAGEMENT_ROLES,
   OWNER_ROLES,
@@ -52,14 +53,22 @@ const navigation = [
     roles: ALL_ROLES,
   },
   {
-    title: "Sales",
-    path: "/sales",
+    title: "New Sale",
+    path: "/sales/new",
     icon: ShoppingCart,
-    roles: [
-      ROLES.OWNER,
-      ROLES.MANAGER,
-      ROLES.STAFF,
-    ],
+    roles: ALL_ROLES,
+  },
+  {
+    title: "All Sales",
+    path: "/sales",
+    icon: Receipt,
+    roles: MANAGEMENT_ROLES,
+  },
+  {
+    title: "My Sales",
+    path: "/sales/my",
+    icon: History,
+    roles: ALL_ROLES,
   },
   {
     title: "Reports",
@@ -70,18 +79,17 @@ const navigation = [
 ];
 
 export default function Sidebar() {
-  const { checkRole } = useAuth();
+  const { user, checkRole } = useAuth();
 
   const visibleNavigation = navigation.filter(
     (item) => checkRole(item.roles)
   );
 
   return (
-    <aside className="flex h-full w-64 flex-col bg-sidebar text-white">
+    <aside className="flex h-full w-64 shrink-0 flex-col bg-sidebar text-white">
 
       {/* Application branding */}
       <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
-
         <div className="rounded-xl bg-primary p-2.5">
           <Boxes size={26} aria-hidden="true" />
         </div>
@@ -95,7 +103,6 @@ export default function Sidebar() {
             Inventory Management
           </p>
         </div>
-
       </div>
 
       {/* Navigation */}
@@ -103,7 +110,6 @@ export default function Sidebar() {
         aria-label="Main navigation"
         className="flex-1 space-y-2 overflow-y-auto px-4 py-6"
       >
-
         <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
           Main Menu
         </p>
@@ -115,7 +121,10 @@ export default function Sidebar() {
             <NavLink
               key={item.path}
               to={item.path}
-              end={item.path === "/stock"}
+              end={
+                item.path === "/stock" ||
+                item.path === "/sales"
+              }
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
                   isActive
@@ -130,17 +139,16 @@ export default function Sidebar() {
             </NavLink>
           );
         })}
-
       </nav>
 
       {/* Sidebar footer */}
       <div className="border-t border-white/10 px-6 py-4">
-        <p className="text-xs text-slate-400">
-          Inventory and Stock Management System
+        <p className="truncate text-sm font-medium">
+          {user?.username || "User"}
         </p>
 
-        <p className="mt-1 text-xs text-slate-500">
-          Version 1.0
+        <p className="mt-1 text-xs text-slate-400">
+          Inventory System · Version 1.0
         </p>
       </div>
 

@@ -1,14 +1,12 @@
-﻿import { Routes, Route, Navigate } from "react-router-dom";
+﻿import {
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
 import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
 import RoleRoute from "./RoleRoute";
-
-import CreateSalePage from "../pages/sales/CreateSalePage";
-
-import StockPage from "../pages/stock/StockPage";
-import StockHistoryPage from "../pages/stock/StockHistoryPage";
-import LowStockPage from "../pages/stock/LowStockPage";
 
 import MainLayout from "../components/layout/MainLayout";
 import ModulePlaceholder from "../components/common/ModulePlaceholder";
@@ -17,6 +15,16 @@ import LoginPage from "../pages/auth/LoginPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import UsersPage from "../pages/users/UsersPage";
 import ProductsPage from "../pages/products/ProductsPage";
+
+import StockPage from "../pages/stock/StockPage";
+import StockHistoryPage from "../pages/stock/StockHistoryPage";
+import LowStockPage from "../pages/stock/LowStockPage";
+
+import CreateSalePage from "../pages/sales/CreateSalePage";
+import SalesHistoryPage from "../pages/sales/SalesHistoryPage";
+import MySalesPage from "../pages/sales/MySalesPage";
+import SaleDetailsPage from "../pages/sales/SaleDetailsPage";
+
 import ForbiddenPage from "../pages/errors/ForbiddenPage";
 import NotFoundPage from "../pages/errors/NotFoundPage";
 
@@ -34,7 +42,7 @@ function SalesLanding() {
     return <Navigate to="/sales/my" replace />;
   }
 
-  return <ModulePlaceholder title="Sales Management" />;
+  return <SalesHistoryPage />;
 }
 
 export default function AppRoutes() {
@@ -48,12 +56,10 @@ export default function AppRoutes() {
 
       {/* Public routes */}
       <Route element={<PublicRoute />}>
-
         <Route
           path="/login"
           element={<LoginPage />}
         />
-
       </Route>
 
       {/* Authenticated routes */}
@@ -61,7 +67,6 @@ export default function AppRoutes() {
 
         <Route element={<MainLayout />}>
 
-          {/* All authenticated roles */}
           <Route
             path="/dashboard"
             element={<DashboardPage />}
@@ -77,6 +82,7 @@ export default function AppRoutes() {
             element={<LowStockPage />}
           />
 
+          {/* Sales routes for all authenticated roles */}
           <Route
             path="/sales"
             element={<SalesLanding />}
@@ -89,26 +95,32 @@ export default function AppRoutes() {
 
           <Route
             path="/sales/my"
-            element={<ModulePlaceholder title="My Sales" />}
+            element={<MySalesPage />}
           />
 
-          {/* Owner-only routes */}
           <Route
-            element={<RoleRoute allowedRoles={OWNER_ROLES} />}
-          >
+            path="/sales/my/:id"
+            element={<SaleDetailsPage ownSale={true} />}
+          />
 
+          {/* OWNER-only routes */}
+          <Route
+            element={
+              <RoleRoute allowedRoles={OWNER_ROLES} />
+            }
+          >
             <Route
               path="/users"
               element={<UsersPage />}
             />
-
           </Route>
 
-          {/* Owner and Manager routes */}
+          {/* OWNER and MANAGER routes */}
           <Route
-            element={<RoleRoute allowedRoles={MANAGEMENT_ROLES} />}
+            element={
+              <RoleRoute allowedRoles={MANAGEMENT_ROLES} />
+            }
           >
-
             <Route
               path="/stock"
               element={<StockPage />}
@@ -120,10 +132,14 @@ export default function AppRoutes() {
             />
 
             <Route
+              path="/sales/:id"
+              element={<SaleDetailsPage />}
+            />
+
+            <Route
               path="/reports"
               element={<ModulePlaceholder title="Reports" />}
             />
-
           </Route>
 
         </Route>
@@ -144,5 +160,3 @@ export default function AppRoutes() {
     </Routes>
   );
 }
-
-
