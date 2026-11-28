@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { X } from "lucide-react";
 
@@ -38,7 +38,7 @@ export default function MainLayout() {
               <X size={20} />
             </button>
 
-            <Sidebar />
+            <Sidebar onNavigate={() => setSidebarOpen(false)} />
 
           </div>
 

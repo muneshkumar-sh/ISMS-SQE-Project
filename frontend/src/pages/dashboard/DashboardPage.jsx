@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   Package,
@@ -150,7 +150,7 @@ export default function DashboardPage() {
       variant: "green",
     },
     {
-      title: "Low Stock Products",
+      title: "Total Stock Alerts",
       value: formatNumber(summary.lowStockProducts),
       icon: AlertTriangle,
       description: "Products requiring attention",
@@ -257,7 +257,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
               <StatCard
-                title="Low Stock Products"
+                title="Total Stock Alerts"
                 value={formatNumber(lowStockProducts.length)}
                 icon={AlertTriangle}
                 description="Products requiring replenishment"

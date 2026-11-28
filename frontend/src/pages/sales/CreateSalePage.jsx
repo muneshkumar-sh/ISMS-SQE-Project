@@ -44,6 +44,28 @@ export default function CreateSalePage() {
 
   const submittingRef = useRef(false);
 
+  // Warn before leaving during an uncertain or pending sale.
+  useEffect(() => {
+    if (!submitting && !uncertainSale) return;
+
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+
+    window.addEventListener(
+      "beforeunload",
+      handleBeforeUnload
+    );
+
+    return () => {
+      window.removeEventListener(
+        "beforeunload",
+        handleBeforeUnload
+      );
+    };
+  }, [submitting, uncertainSale]);
+
   // Load inventory and synchronize existing cart items.
   useEffect(() => {
     const controller = new AbortController();

@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 
 import {
   LayoutDashboard,
@@ -78,9 +78,10 @@ const navigation = [
   },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ onNavigate }) {
   const { user, checkRole } = useAuth();
-
+  const { pathname } = useLocation();
+  
   const visibleNavigation = navigation.filter(
     (item) => checkRole(item.roles)
   );
@@ -121,17 +122,24 @@ export default function Sidebar() {
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={onNavigate}
               end={
                 item.path === "/stock" ||
                 item.path === "/sales"
               }
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
-                  isActive
+              className={({ isActive }) => {
+                const isDetailPage =
+                  (item.path === "/stock" &&
+                    pathname === "/stock/history") ||
+                  (item.path === "/sales" &&
+                    /^\/sales\/\d+$/.test(pathname));
+
+                return `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition-colors ${
+                  isActive || isDetailPage
                     ? "bg-primary text-white"
                     : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`
-              }
+                }`;
+              }}
             >
               <Icon size={20} aria-hidden="true" />
 
@@ -148,7 +156,7 @@ export default function Sidebar() {
         </p>
 
         <p className="mt-1 text-xs text-slate-400">
-          Inventory System · Version 1.0
+          Inventory System - Version 1.0
         </p>
       </div>
 

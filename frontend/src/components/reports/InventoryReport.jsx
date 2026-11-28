@@ -40,7 +40,7 @@ export default function InventoryReport({ report }) {
         />
 
         <StatCard
-          title="Low Stock Products"
+          title="Total Stock Alerts"
           value={report.lowStockProducts}
           icon={AlertTriangle}
           variant="orange"
