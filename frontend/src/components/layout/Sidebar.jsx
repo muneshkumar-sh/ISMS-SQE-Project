@@ -81,7 +81,7 @@ const navigation = [
 export default function Sidebar({ onNavigate }) {
   const { user, checkRole } = useAuth();
   const { pathname } = useLocation();
-  
+
   const visibleNavigation = navigation.filter(
     (item) => checkRole(item.roles)
   );
