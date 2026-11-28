@@ -74,21 +74,21 @@ Use unique test records for each execution.
 
 | ID | Scenario | Expected result | SRS | Status |
 |---|---|---|---|---|
-| E2E-20 | Create sale | Sale recorded successfully | FR17-FR19 | Planned |
-| E2E-21 | Sale stock deduction | Stock decreases correctly | FR19 | Planned |
-| E2E-22 | Receipt verification | Correct sale details displayed | FR21 | Planned |
-| E2E-23 | Personal sales | Staff sees own sales | FR26 | Planned |
-| E2E-25 | Inventory report | Current inventory displayed | FR23 | Planned |
-| E2E-26 | Low-stock report | Stock alerts displayed | FR23 | Planned |
-| E2E-27 | Sales date filter | Sales within selected dates displayed | FR24 | Planned |
-| E2E-28 | Invalid date range | Invalid range rejected | FR24 | Planned |
+| E2E-20 | Create sale | Sale recorded successfully | FR17-FR19 | Passed |
+| E2E-21 | Sale stock deduction | Stock decreases correctly | FR19 | Passed |
+| E2E-22 | Receipt verification | Correct sale details displayed | FR21 | Passed |
+| E2E-23 | Personal sales | Staff sees own sales | FR26 | Passed |
+| E2E-25 | Inventory report | Current inventory displayed | FR23 | Passed |
+| E2E-26 | Low-stock report | Stock alerts displayed | FR23 | Passed |
+| E2E-27 | Sales date filter | Sales within selected dates displayed | FR24 | Passed |
+| E2E-28 | Invalid date range | Invalid range rejected | FR24 | Passed |
 
 ## 5. Batch E - Final Regression
 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| E2E-29 | Mobile navigation | Sidebar opens and closes correctly | Planned |
-| CROSS-01 | Firefox execution | Supported workflows pass | Planned |
+| E2E-29 | Mobile navigation | Sidebar opens and closes correctly | Passed |
+| CROSS-01 | Firefox execution | Supported workflows pass | Passed |
 
 ## 6. Traceability Limitations
 

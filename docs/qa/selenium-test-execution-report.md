@@ -69,8 +69,8 @@ This does not establish that the entire system is defect-free.
 | A | Selenium infrastructure | N/A | N/A | Completed |
 | B | Authentication and authorization | 21 | 21 | Completed |
 | C | Users, products and stock | 16 | 16 | Completed |
-| D | Sales and reports | 0 | 0 | Pending |
-| E | Cross-browser regression | 0 | 0 | Pending |
+| D | Sales and reports | 8 | 8 | Completed |
+| E | Responsive and cross-browser testing | 1 | 1 | Completed |
 
 ## 8. Current Selenium Metrics
 
@@ -261,4 +261,108 @@ Batch C execution duration: 174.02 seconds.
 
 Results are aggregated across three separate Chrome runs.
 Full regression and cross-browser testing remain pending.
+
+## 15. Batch D - Sales and Reports
+
+| Test ID | Scenario | Result |
+|---|---|---|
+| E2E-20 | Create sale | Passed |
+| E2E-21 | Automatic stock deduction | Passed |
+| E2E-22 | Sales receipt verification | Passed |
+| E2E-23 | Personal sales history | Passed |
+| E2E-25 | Inventory report | Passed |
+| E2E-26 | Low-stock report | Passed |
+| E2E-27 | Sales report date filtering | Passed |
+| E2E-28 | Invalid date range | Passed |
+
+- Sales tests: 4 passed in 48.01 seconds.
+- Report tests: 4 passed in 38.48 seconds.
+- Failed: 0.
+- Evidence: e2e/reports/sales-chrome.html
+- Evidence: e2e/reports/reports-chrome.html
+
+## 16. Batch E - Responsive Testing
+
+Test ID: E2E-29
+
+Initial execution failed because the login page object
+expected desktop navigation to be visible on mobile.
+
+The second execution failed because the test expected
+a visible generic h1 heading.
+
+The test was corrected to verify page-specific content
+and viewport dimensions.
+
+Final targeted execution: Passed in 9.43 seconds.
+
+The actual Chrome viewport was 500 pixels.
+All five tested pages had no horizontal page overflow.
+
+Both historical failures are retained as evidence.
+No frontend modification was required.
+
+## 17. Final Cross-Browser Regression
+
+### Environment
+
+- Windows 11
+- Python 3.14.6
+- pytest 9.2.0
+- pytest-html 4.2.0
+- Selenium WebDriver
+- Google Chrome
+- Mozilla Firefox 160.0.1
+- Isolated database: isms_e2e_db
+
+### Execution Results
+
+| Metric | Chrome | Firefox | Combined |
+|---|---:|---:|---:|
+| Executed | 46 | 46 | 92 |
+| Passed | 46 | 46 | 92 |
+| Failed | 0 | 0 | 0 |
+| Skipped | 0 | 0 | 0 |
+| Errors | 0 | 0 | 0 |
+| Pass rate | 100% | 100% | 100% |
+| Duration (seconds) | 402.14 | 711.84 | 1113.98 |
+
+### Module Results
+
+| Module | Chrome | Firefox |
+|---|---|---|
+| Authentication | 10/10 | 10/10 |
+| Authorization | 11/11 | 11/11 |
+| User Management | 5/5 | 5/5 |
+| Product Management | 5/5 | 5/5 |
+| Stock Management | 6/6 | 6/6 |
+| Sales Management | 4/4 | 4/4 |
+| Reports and Analytics | 4/4 | 4/4 |
+| Responsive UI | 1/1 | 1/1 |
+
+### Evidence
+
+- e2e/reports/full-regression-chrome.html
+- e2e/reports/full-regression-firefox.html
+- e2e/reports/responsive-chrome-initial-failure.html
+- e2e/reports/responsive-chrome-second-failure.html
+- e2e/reports/responsive-chrome.html
+
+### Final Status
+
+All 46 planned Selenium test instances passed on both browsers.
+The final regression supersedes earlier interim execution totals.
+
+No unresolved Selenium execution failures remain.
+
+### Remaining Coverage Limitations
+
+- Signed stock adjustment differs from SRS target-count adjustment.
+- Stock movement actor tracking is not verified.
+- Product category and soft-deactivation requirements remain gaps.
+- Receipt and report printing tests verify control availability.
+- Physical mobile devices were not tested.
+- Personal sales history does not establish cross-user isolation.
+- Regression duration is not an application performance benchmark.
+- Passing tests do not establish complete SRS compliance.
 
