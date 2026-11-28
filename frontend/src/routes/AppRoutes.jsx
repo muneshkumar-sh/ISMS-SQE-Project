@@ -10,6 +10,7 @@ import ModulePlaceholder from "../components/common/ModulePlaceholder";
 import LoginPage from "../pages/auth/LoginPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import UsersPage from "../pages/users/UsersPage";
+import ProductsPage from "../pages/products/ProductsPage";
 import ForbiddenPage from "../pages/errors/ForbiddenPage";
 import NotFoundPage from "../pages/errors/NotFoundPage";
 
@@ -62,7 +63,7 @@ export default function AppRoutes() {
 
           <Route
             path="/products"
-            element={<ModulePlaceholder title="Product Management" />}
+            element={<ProductsPage />}
           />
 
           <Route
@@ -137,4 +138,5 @@ export default function AppRoutes() {
     </Routes>
   );
 }
+
 
