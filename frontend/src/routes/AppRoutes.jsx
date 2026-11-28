@@ -9,6 +9,7 @@ import ModulePlaceholder from "../components/common/ModulePlaceholder";
 
 import LoginPage from "../pages/auth/LoginPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
+import UsersPage from "../pages/users/UsersPage";
 import ForbiddenPage from "../pages/errors/ForbiddenPage";
 import NotFoundPage from "../pages/errors/NotFoundPage";
 
@@ -91,7 +92,7 @@ export default function AppRoutes() {
 
             <Route
               path="/users"
-              element={<ModulePlaceholder title="User Management" />}
+              element={<UsersPage />}
             />
 
           </Route>
@@ -136,3 +137,4 @@ export default function AppRoutes() {
     </Routes>
   );
 }
+
