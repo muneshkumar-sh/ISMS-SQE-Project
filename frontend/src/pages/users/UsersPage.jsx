@@ -9,7 +9,7 @@ import {
   UserPlus,
 } from "lucide-react";
 
-import { getUsers } from "../../api/userApi";
+import { getUsers, updateUserStatus } from "../../api/userApi";
 import { getErrorMessage } from "../../utils/apiErrors";
 
 import StatCard from "../../components/common/StatCard";
@@ -32,6 +32,9 @@ export default function UsersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [success, setSuccess] = useState("");
+
+  const [busyUserId, setBusyUserId] = useState(null);
+  const [actionError, setActionError] = useState("");
 
   // Retrieve users from the backend.
   useEffect(() => {
@@ -98,6 +101,50 @@ export default function UsersPage() {
     handleRefresh();
   }
 
+  async function handleToggleStatus(user) {
+    if (
+      user.role === "OWNER" ||
+      busyUserId !== null ||
+      formOpen ||
+      loading
+    ) {
+      return;
+    }
+
+    const nextStatus = !user.active;
+
+    const confirmed = window.confirm(
+      nextStatus
+        ? `Activate account "${user.username}"?`
+        : `Deactivate account "${user.username}"? This user will lose system access.`
+    );
+
+    if (!confirmed) return;
+
+    setBusyUserId(user.id);
+    setActionError("");
+    setSuccess("");
+
+    try {
+      await updateUserStatus(user.id, nextStatus);
+
+      setSuccess(
+        nextStatus
+          ? "User activated successfully."
+          : "User deactivated successfully."
+      );
+
+      setLoading(true);
+      handleRefresh();
+
+    } catch (err) {
+      setActionError(getErrorMessage(err));
+
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
   function clearFilters() {
     setSearch("");
     setRoleFilter("ALL");
@@ -160,7 +207,7 @@ export default function UsersPage() {
         <button
           type="button"
           onClick={handleAddUser}
-          disabled={loading || formOpen || Boolean(error)}
+          disabled={loading || formOpen || busyUserId !== null || Boolean(error)}
           className="flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <UserPlus size={18} aria-hidden="true" />
@@ -170,7 +217,7 @@ export default function UsersPage() {
         <button
           type="button"
           onClick={handleRefresh}
-          disabled={loading || formOpen}
+          disabled={loading || formOpen || busyUserId !== null}
           className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw
@@ -199,6 +246,20 @@ export default function UsersPage() {
             className="cursor-pointer font-medium hover:underline"
           >
             Dismiss
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="space-y-2">
+          <ErrorMessage message={actionError} />
+
+          <button
+            type="button"
+            onClick={() => setActionError("")}
+            className="cursor-pointer text-sm font-medium text-slate-600 hover:underline"
+          >
+            Dismiss Error
           </button>
         </div>
       )}
@@ -385,7 +446,17 @@ export default function UsersPage() {
           {/* User records */}
           <UsersTable
             users={filteredUsers}
-            onEdit={formOpen ? undefined : handleEditUser}
+            onEdit={
+              formOpen || busyUserId !== null
+                ? undefined
+                : handleEditUser
+            }
+            onToggleStatus={
+              formOpen || busyUserId !== null
+                ? undefined
+                : handleToggleStatus
+            }
+            busyUserId={busyUserId}
           />
 
         </>
@@ -394,4 +465,5 @@ export default function UsersPage() {
     </div>
   );
 }
+
 
