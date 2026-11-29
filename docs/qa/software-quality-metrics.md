@@ -1,89 +1,136 @@
-﻿# ISMS - Software Quality Metrics
+﻿# ISMS - Software Quality Metrics Report
 
-## 1. Purpose
+## 1. Introduction
 
-This document summarizes the recorded automated testing,
-code coverage and cross-browser regression results.
+This report evaluates the software quality of the Inventory
+and Stock Management System (ISMS) using recorded backend
+automated testing, Selenium regression testing and JaCoCo
+code coverage results.
 
-## 2. Automated Testing Metrics
+## 2. Test Pass Rate
+
+### Recorded Results
 
 | Testing Level | Executed | Passed | Failed |
 |---|---:|---:|---:|
 | Backend automated tests | 249 | 249 | 0 |
-| Selenium Chrome regression | 46 | 46 | 0 |
-| Selenium Firefox regression | 46 | 46 | 0 |
-| Total | 341 | 341 | 0 |
+| Selenium Chrome | 46 | 46 | 0 |
+| Selenium Firefox | 46 | 46 | 0 |
+| Total executions | 341 | 341 | 0 |
 
-- Final recorded pass rate: 100%.
-- Distinct backend and Selenium test instances: 295.
-- Selenium regression executions: 92.
+### Calculation
 
-The total counts both browser executions.
-Earlier development and retest executions are excluded.
+Test Pass Rate = (Passed / Executed) x 100
+
+= (341 / 341) x 100
+
+= 100%
+
+### Interpretation
+
+All recorded backend and Selenium test executions passed.
+No failed tests were recorded in the final regression results.
+
+Note: Selenium cases were executed in two browsers.
+Therefore, the total includes both browser executions.
 
 ## 3. Backend Code Coverage
 
-Previously recorded JaCoCo verification results:
+Source: Previously recorded JaCoCo verification report.
 
-| Coverage Metric | Covered | Total | Coverage |
+| Metric | Covered | Total | Coverage |
 |---|---:|---:|---:|
 | Instructions | 3230 | 3383 | 95.48% |
-| Branches | 119 | 156 | 76.28% |
 | Lines | 804 | 843 | 95.37% |
-| Complexity | 315 | 356 | 88.48% |
+| Branches | 119 | 156 | 76.28% |
 | Methods | 268 | 278 | 96.40% |
 | Classes | 60 | 61 | 98.36% |
 
-Source: Final backend verification report.
+### Interpretation
 
-These metrics describe the previously verified backend
-revision and do not represent frontend code coverage.
+- Line coverage is 95.37%.
+- Instruction coverage is 95.48%.
+- Branch coverage is 76.28%.
+- Method coverage is 96.40%.
+- Class coverage is 98.36%.
+
+Branch coverage is comparatively lower. Additional tests
+should focus on untested decision paths.
+
+These figures represent the previously verified backend
+revision and do not represent frontend coverage.
 
 ## 4. Cross-Browser Compatibility
 
-| Browser | Tests Passed | Pass Rate | Duration |
-|---|---:|---:|---:|
-| Chrome | 46/46 | 100% | 402.14 seconds |
-| Firefox | 46/46 | 100% | 711.84 seconds |
+| Browser | Passed | Total | Pass Rate | Duration |
+|---|---:|---:|---:|---:|
+| Google Chrome | 46 | 46 | 100% | 402.14 seconds |
+| Mozilla Firefox | 46 | 46 | 100% | 711.84 seconds |
 
 Combined regression duration: 1113.98 seconds.
 
-## 5. Defect and Retest Summary
+### Interpretation
 
-| Finding | Description | Status |
+All planned Selenium regression tests passed in both
+browsers. This provides evidence of compatibility for
+the tested application workflows.
+
+## 5. Defect and Retesting Summary
+
+| Defect ID | Description | Status |
 |---|---|---|
-| E2E-DEF-01 | Desktop navigation assumption in mobile test | Resolved |
+| E2E-DEF-01 | Desktop navigation assumption in responsive test | Resolved |
 | E2E-DEF-02 | Incorrect generic heading assumption | Resolved |
 
-Both findings were test-script defects.
+Both findings were related to Selenium test scripts.
+The corrected responsive test passed subsequent executions.
 
-The corrected responsive test passed individually and
-during both final browser regression runs.
+## 6. Requirements Coverage
 
-## 6. Metrics Formulas
+The SRS contains functional requirements FR-01 to FR-28
+and non-functional requirements NFR-01 to NFR-10.
 
-Test Pass Rate = Passed Tests / Executed Tests x 100
+Executed test cases are mapped to relevant requirements
+in the QA test-case documentation.
 
-Test Failure Rate = Failed Tests / Executed Tests x 100
+A final numerical requirements coverage percentage
+requires a complete audit of the RTM against executed
+test cases. It is not claimed as measured in this report.
 
-Code Coverage = Covered Elements / Total Elements x 100
+## 7. Known Limitations
 
-## 7. Quality Assessment
+- Frontend code coverage has not been measured.
+- Formal performance benchmarks remain pending.
+- Physical mobile device testing has not been performed.
+- Product category and soft-deactivation requirements
+  require further verification.
+- Stock movement actor tracking remains unverified.
+- Some SRS requirements have only partial test coverage.
 
-The recorded backend automated tests and final Selenium
-regression suites completed without failures.
+## 8. Recommendations
 
-The results provide evidence of functional correctness,
-authorization behavior and browser compatibility for
-the tested scenarios.
+1. Increase branch coverage through additional tests.
+2. Complete the requirements-to-test traceability audit.
+3. Perform performance testing under the SRS conditions.
+4. Verify remaining functional requirements.
+5. Continue reviewing unresolved quality risks.
 
-Known requirements gaps, performance testing limitations
-and incomplete coverage must remain documented.
+## 9. References
 
-## 8. References
+- docs/qa/final-backend-verification-report.md
+- docs/qa/selenium-test-plan.md
+- docs/qa/selenium-test-cases.md
+- docs/qa/selenium-test-execution-report.md
+- Backend JaCoCo report
+- Selenium Chrome and Firefox HTML reports
 
-- final-backend-verification-report.md
-- selenium-test-plan.md
-- selenium-test-cases.md
-- selenium-test-execution-report.md
-- Selenium HTML execution reports
+## 10. Conclusion
+
+The recorded testing results demonstrate a 100% pass rate
+across 341 test executions.
+
+Backend code coverage is strong for instructions and lines,
+while branch coverage provides an opportunity for improvement.
+
+Further requirements traceability and performance verification
+are recommended before final project acceptance.
