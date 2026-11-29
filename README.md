@@ -343,10 +343,8 @@ Additional project documents include:
 
 - Project Proposal
 - Software Requirements Specification
-- Software Design Specification
+- Software Design Specification and github repository
 - Software Quality Assurance Plan
-- Requirements Traceability Matrix
-- Defect Reports
 - Final Project Report
 
 ## Team Contributions
