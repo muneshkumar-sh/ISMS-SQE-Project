@@ -1,0 +1,962 @@
+﻿
+===== selenium-test-plan.md =====
+
+# ISMS - Selenium E2E Test Plan
+
+## 1. Objective
+
+Verify the Inventory and Stock Management System through
+automated browser-based end-to-end testing.
+
+## 2. Scope
+
+- Authentication and session management
+- Role-based authorization
+- User management
+- Product management
+- Stock management
+- Sales and receipts
+- Reports
+- Responsive navigation
+- Cross-browser compatibility
+
+## 3. Testing Tools
+
+| Tool | Purpose |
+|---|---|
+| Python 3.14.6 | Test programming |
+| Selenium WebDriver | Browser automation |
+| Pytest 9.2.0 | Test execution |
+| Pytest HTML 4.2.0 | HTML reporting |
+| Chrome | Primary browser |
+| Firefox | Cross-browser testing |
+| GitHub | Version control |
+
+## 4. Test Environment
+
+- Operating system: Windows 11
+- Frontend: React, Vite and Tailwind CSS
+- Backend: Java Spring Boot
+- Database: MySQL
+- Frontend URL: http://localhost:5173
+- Backend URL: http://localhost:8080
+- Authentication: Session-based authentication
+
+## 5. Testing Strategy
+
+- Page Object Model
+- Explicit waits
+- Independent browser sessions
+- Positive and negative test cases
+- Role-based access verification
+- Unique test data
+- Screenshots on test failures
+- HTML execution reports
+
+## 6. Testing Batches
+
+| Batch | Scope |
+|---|---|
+| A | Selenium infrastructure |
+| B | Authentication and authorization |
+| C | Users, products and stock |
+| D | Sales and reports |
+| E | Cross-browser and final regression |
+
+## 7. Entry Criteria
+
+- Frontend and backend are running.
+- Required dependencies are installed.
+- Test accounts are available.
+- Database connectivity is established.
+- Isolated database is confirmed before data-changing tests.
+
+## 8. Exit Criteria
+
+- All planned critical and high-priority tests are executed.
+- Critical defects are resolved and retested.
+- Remaining defects and limitations are documented.
+- Execution reports and screenshots are preserved.
+- Test cases are mapped to relevant requirements.
+
+## 9. Test Data and Security
+
+Credentials are stored in a local ignored .env file.
+Passwords and session cookies must not be committed.
+
+Data-changing tests should use an isolated E2E database.
+Existing development records must not be deleted.
+
+## 10. Limitations
+
+Browser tests do not replace backend unit, integration,
+API security, concurrency or performance testing.
+
+===== selenium-test-cases.md =====
+
+# ISMS - Selenium E2E Test Cases
+
+## 1. Purpose
+
+Document automated browser test scenarios, expected results
+and relevant SRS requirements.
+
+## 2. Batch B - Authentication and Authorization
+
+Preconditions: Application running, browser available,
+and valid role-specific accounts configured where required.
+
+| ID | Scenario | Test action | Expected result | SRS | Status |
+|---|---|---|---|---|---|
+| E2E-01 | Valid login | Submit valid owner credentials | Dashboard opens | FR01 | Passed |
+| E2E-02 | Invalid login | Submit invalid credentials | Login rejected | FR01 | Passed |
+| E2E-03 | Session persistence | Refresh authenticated dashboard | Session remains active | FR01 | Passed |
+| E2E-04 | Logout | Logout and reopen dashboard | Redirect to login | FR03 | Passed |
+| E2E-05 | Protected routes | Open six protected routes without login | Redirect to login | FR02 | Passed |
+| AUTH-01 | Owner navigation | Login as owner | Owner menu available | FR02 | Passed |
+| AUTH-02 | Manager navigation | Login as manager | Management menu without user management | FR02 | Passed |
+| E2E-09 | Manager restriction | Open /users as manager | Forbidden page | FR02 | Passed |
+| AUTH-03 | Staff navigation | Login as staff | Only permitted menu items visible | FR02, FR26 | Passed |
+| E2E-24 | Staff restrictions | Open five restricted routes | Forbidden page | FR02, FR26 | Passed |
+| AUTH-04 | Staff sales redirect | Open /sales as staff | Redirect to personal sales | FR26 | Passed |
+| E2E-30 | Unknown route | Open an invalid URL | Page not found | Additional UI | Passed |
+
+### Parameterized Cases
+
+E2E-05 routes:
+
+- /dashboard
+- /products
+- /users
+- /stock
+- /sales/new
+- /reports
+
+E2E-24 routes:
+
+- /users
+- /stock
+- /stock/history
+- /reports
+- /sales/1
+
+Total executed test instances: 21.
+
+## 3. Batch C - Users, Products and Stock
+
+Preconditions: Owner account and isolated test database.
+Use unique test records for each execution.
+
+| ID | Scenario | Test action | Expected result | SRS | Status |
+|---|---|---|---|---|---|
+| USR-01 | Create user | Submit valid user details | User appears in table | FR04, FR05 | Passed |
+| USR-02 | Duplicate username | Submit an existing username | Duplicate rejected | FR05 | Passed |
+| USR-03 | Update user | Edit user information | Updated details persist | FR04 | Passed |
+| USR-04 | Account status | Deactivate and reactivate test user | Status changes correctly | FR04 | Passed |
+| USR-05 | User search | Search and filter users | Matching records displayed | Additional UI | Passed |
+| PRD-01 | Create product | Submit valid product details | Product appears in table | FR06 | Passed |
+| PRD-02 | Product search | Search by name or SKU | Matching product displayed | FR07 | Passed |
+| PRD-03 | Update product | Edit product information | Changes persist | FR08 | Passed |
+| PRD-04 | Duplicate SKU | Submit an existing SKU | Duplicate rejected | FR10 | Passed |
+| PRD-05 | Invalid product | Submit invalid product values | Validation prevents creation | FR10 | Passed |
+| STK-01 | Stock in | Add 10 units | Quantity increases by 10 | FR11 | Passed |
+| STK-02 | Stock out | Remove 3 units | Quantity decreases by 3 | FR12 | Passed |
+| STK-03 | Insufficient stock | Remove more than available | Rejected without stock change | FR14 | Passed |
+| STK-04 | Stock adjustment | Apply signed adjustment | Quantity changes correctly | FR13 (partial) | Passed |
+| STK-05 | Movement history | Open stock history | Recorded movement displayed | FR15 (partial) | Passed |
+| STK-06 | Low stock | Reduce quantity to threshold | Product appears in alerts | FR22 (partial) | Passed |
+
+## 4. Batch D - Sales and Reports
+
+| ID | Scenario | Expected result | SRS | Status |
+|---|---|---|---|---|
+| E2E-20 | Create sale | Sale recorded successfully | FR17-FR19 | Passed |
+| E2E-21 | Sale stock deduction | Stock decreases correctly | FR19 | Passed |
+| E2E-22 | Receipt verification | Correct sale details displayed | FR21 | Passed |
+| E2E-23 | Personal sales | Staff sees own sales | FR26 | Passed |
+| E2E-25 | Inventory report | Current inventory displayed | FR23 | Passed |
+| E2E-26 | Low-stock report | Stock alerts displayed | FR23 | Passed |
+| E2E-27 | Sales date filter | Sales within selected dates displayed | FR24 | Passed |
+| E2E-28 | Invalid date range | Invalid range rejected | FR24 | Passed |
+
+## 5. Batch E - Final Regression
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| E2E-29 | Mobile navigation | Sidebar opens and closes correctly | Passed |
+| CROSS-01 | Firefox execution | Supported workflows pass | Passed |
+
+## 6. Traceability Limitations
+
+Requirement mappings indicate relevant coverage, not complete
+requirement compliance.
+
+Signed stock adjustment does not establish target-count
+adjustment compliance.
+
+Movement history tests do not establish actor tracking.
+
+Product category, deactivation and active-product filtering
+require separate verification.
+
+===== selenium-test-execution-report.md =====
+
+# ISMS - Selenium E2E Test Execution Report
+
+## 1. Overview
+
+This report records actual automated browser test executions
+for the Inventory and Stock Management System.
+
+## 2. Execution Record - Batch B
+
+| Field | Value |
+|---|---|
+| Execution date | 29 November 2026 |
+| Browser | Chrome |
+| Operating system | Windows 11 |
+| Python | 3.14.6 |
+| Pytest | 9.2.0 |
+| Pytest HTML | 4.2.0 |
+| Total tests | 21 |
+| Passed | 21 |
+| Failed | 0 |
+| Skipped | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+| Execution time | 164.98 seconds |
+
+## 3. Detailed Results
+
+| Test category | Executed | Passed | Failed |
+|---|---:|---:|---:|
+| Valid login | 1 | 1 | 0 |
+| Invalid login | 1 | 1 | 0 |
+| Session persistence | 1 | 1 | 0 |
+| Logout | 1 | 1 | 0 |
+| Unauthenticated routes | 6 | 6 | 0 |
+| Owner navigation | 1 | 1 | 0 |
+| Manager permissions | 2 | 2 | 0 |
+| Staff permissions | 6 | 6 | 0 |
+| Staff sales redirect | 1 | 1 | 0 |
+| Unknown route | 1 | 1 | 0 |
+| Total | 21 | 21 | 0 |
+
+## 4. Execution Command
+
+Run from the e2e directory:
+
+    python -m pytest tests/test_authentication.py tests/test_authorization.py --browser chrome --html=reports/auth-security-chrome.html --self-contained-html --tb=short
+
+## 5. Evidence
+
+- e2e/reports/auth-security-chrome.html
+- Terminal execution summary
+- HTML report screenshots
+- e2e/tests/test_authentication.py
+- e2e/tests/test_authorization.py
+
+Generated reports and screenshots are retained locally
+and are not automatically tracked by Git.
+
+## 6. Defects
+
+No failures were observed during the recorded Batch B run.
+
+This does not establish that the entire system is defect-free.
+
+## 7. Batch Progress
+
+| Batch | Scope | Executed | Passed | Status |
+|---|---|---:|---:|---|
+| A | Selenium infrastructure | N/A | N/A | Completed |
+| B | Authentication and authorization | 21 | 21 | Completed |
+| C | Users, products and stock | 16 | 16 | Completed |
+| D | Sales and reports | 8 | 8 | Completed |
+| E | Responsive and cross-browser testing | 1 | 1 | Completed |
+
+## 8. Current Selenium Metrics
+
+- Executed: 37
+- Passed: 37
+- Failed: 0
+- Skipped: 0
+- Errors: 0
+- Pass rate: 100%
+
+## 9. Known Limitations
+
+- Firefox execution is pending.
+- E2E database isolation verified through backend startup logs.
+- User, product and stock tests passed; sales and reports remain pending.
+- Frontend authorization tests do not establish direct API security.
+- Backend SRS gaps require separate verification.
+
+## 10. Conclusion
+
+All 21 authentication and authorization test instances
+passed in the recorded Chrome execution.
+
+Further functional and cross-browser testing is required
+before final acceptance.
+
+## 11. E2E Database Environment Verification
+
+Date: 29 November 2026
+
+- Database: isms_e2e_db
+- Database engine: MySQL 9.2
+- Database connectivity: Successful
+- Owner login: Successful
+- Dashboard loading: Successful
+- Flyway migrations: 5 successful
+- Migration failures: 0
+
+### Migration Results
+
+| Version | Description | Result |
+|---|---|---|
+| V1 | Create users table | Passed |
+| V2 | Create products table | Passed |
+| V3 | Create stock movements table | Passed |
+| V4 | Create sales tables | Passed |
+| V5 | Add sales integrity constraints | Passed |
+
+The E2E schema was initialized successfully.
+Existing development data is stored separately.
+
+
+
+## 12. Backend Runtime Verification
+
+- Active profile: dev
+- Backend port: 8080
+- JDBC database: isms_e2e_db
+- Flyway migrations: 5 successful
+- Initial owner account: Created
+- Startup time: 16.323 seconds
+- Environment status: Ready for functional E2E testing
+
+
+
+## 13. Batch C - User and Product Management
+
+### Execution Summary
+
+| Field | Value |
+|---|---|
+| Date | 29 November 2026 |
+| Browser | Chrome |
+| Database | isms_e2e_db |
+| Executed | 10 |
+| Passed | 10 |
+| Failed | 0 |
+| Skipped | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+| Duration | 101.07 seconds |
+
+### Detailed Results
+
+| Test ID | Scenario | Result |
+|---|---|---|
+| USR-01 | Create user | Passed |
+| USR-02 | Duplicate username | Passed |
+| USR-03 | Update user | Passed |
+| USR-04 | Deactivate and reactivate user | Passed |
+| USR-05 | Search and filter users | Passed |
+| PRD-01 | Create product | Passed |
+| PRD-02 | Search product | Passed |
+| PRD-03 | Update product | Passed |
+| PRD-04 | Duplicate SKU | Passed |
+| PRD-05 | Invalid product price | Passed |
+
+### Evidence
+
+- e2e/reports/users-products-chrome.html
+- e2e/tests/test_users.py
+- e2e/tests/test_products.py
+- Terminal execution summary
+
+### Defects
+
+No failures observed during this execution.
+
+### Cumulative Results
+
+- Total executed test instances: 31
+- Passed: 37
+- Failed: 0
+- Combined execution duration: 266.05 seconds
+
+Results are aggregated across two separate Chrome runs.
+A complete regression run remains pending.
+
+
+
+## 14. Batch C - Stock Management
+
+### Execution Summary
+
+| Field | Value |
+|---|---|
+| Date | 29 November 2026 |
+| Browser | Chrome |
+| Database | isms_e2e_db |
+| Executed | 6 |
+| Passed | 6 |
+| Failed | 0 |
+| Skipped | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+| Duration | 72.95 seconds |
+
+### Detailed Results
+
+| Test ID | Scenario | Expected Result | Status |
+|---|---|---|---|
+| STK-01 | Stock-in | Quantity increases from 20 to 30 | Passed |
+| STK-02 | Stock-out | Quantity decreases from 20 to 17 | Passed |
+| STK-03 | Insufficient stock | Rejected; quantity remains 20 | Passed |
+| STK-04 | Signed adjustment | Quantity decreases from 20 to 15 | Passed |
+| STK-05 | Movement history | Correct movement details recorded | Passed |
+| STK-06 | Low-stock alert | Product appears at threshold of 5 | Passed |
+
+### Evidence
+
+- e2e/reports/stock-chrome.html
+- e2e/pages/stock_page.py
+- e2e/tests/test_stock.py
+- Terminal execution summary
+- HTML report screenshot
+
+### Defects
+
+No failures observed during this execution.
+
+### Coverage Limitations
+
+- Insufficient stock rejection was verified through the UI.
+- Adjustment testing covers signed quantity changes.
+- Movement actor tracking is not covered.
+- Passing tests do not establish complete SRS compliance.
+
+### Batch C Final Results
+
+| Module | Executed | Passed | Failed |
+|---|---|---|---|
+| User Management | 5 | 5 | 0 |
+| Product Management | 5 | 5 | 0 |
+| Stock Management | 6 | 6 | 0 |
+| Total | 16 | 16 | 0 |
+
+Batch C execution duration: 174.02 seconds.
+
+### Updated Cumulative Selenium Results
+
+- Total executed test instances: 37
+- Passed: 37
+- Failed: 0
+- Skipped: 0
+- Errors: 0
+- Pass rate: 100%
+- Combined execution duration: 339.00 seconds
+
+Results are aggregated across three separate Chrome runs.
+Full regression and cross-browser testing remain pending.
+
+## 15. Batch D - Sales and Reports
+
+| Test ID | Scenario | Result |
+|---|---|---|
+| E2E-20 | Create sale | Passed |
+| E2E-21 | Automatic stock deduction | Passed |
+| E2E-22 | Sales receipt verification | Passed |
+| E2E-23 | Personal sales history | Passed |
+| E2E-25 | Inventory report | Passed |
+| E2E-26 | Low-stock report | Passed |
+| E2E-27 | Sales report date filtering | Passed |
+| E2E-28 | Invalid date range | Passed |
+
+- Sales tests: 4 passed in 48.01 seconds.
+- Report tests: 4 passed in 38.48 seconds.
+- Failed: 0.
+- Evidence: e2e/reports/sales-chrome.html
+- Evidence: e2e/reports/reports-chrome.html
+
+## 16. Batch E - Responsive Testing
+
+Test ID: E2E-29
+
+Initial execution failed because the login page object
+expected desktop navigation to be visible on mobile.
+
+The second execution failed because the test expected
+a visible generic h1 heading.
+
+The test was corrected to verify page-specific content
+and viewport dimensions.
+
+Final targeted execution: Passed in 9.43 seconds.
+
+The actual Chrome viewport was 500 pixels.
+All five tested pages had no horizontal page overflow.
+
+Both historical failures are retained as evidence.
+No frontend modification was required.
+
+## 17. Final Cross-Browser Regression
+
+### Environment
+
+- Windows 11
+- Python 3.14.6
+- pytest 9.2.0
+- pytest-html 4.2.0
+- Selenium WebDriver
+- Google Chrome
+- Mozilla Firefox 160.0.1
+- Isolated database: isms_e2e_db
+
+### Execution Results
+
+| Metric | Chrome | Firefox | Combined |
+|---|---:|---:|---:|
+| Executed | 46 | 46 | 92 |
+| Passed | 46 | 46 | 92 |
+| Failed | 0 | 0 | 0 |
+| Skipped | 0 | 0 | 0 |
+| Errors | 0 | 0 | 0 |
+| Pass rate | 100% | 100% | 100% |
+| Duration (seconds) | 402.14 | 711.84 | 1113.98 |
+
+### Module Results
+
+| Module | Chrome | Firefox |
+|---|---|---|
+| Authentication | 10/10 | 10/10 |
+| Authorization | 11/11 | 11/11 |
+| User Management | 5/5 | 5/5 |
+| Product Management | 5/5 | 5/5 |
+| Stock Management | 6/6 | 6/6 |
+| Sales Management | 4/4 | 4/4 |
+| Reports and Analytics | 4/4 | 4/4 |
+| Responsive UI | 1/1 | 1/1 |
+
+### Evidence
+
+- e2e/reports/full-regression-chrome.html
+- e2e/reports/full-regression-firefox.html
+- e2e/reports/responsive-chrome-initial-failure.html
+- e2e/reports/responsive-chrome-second-failure.html
+- e2e/reports/responsive-chrome.html
+
+### Final Status
+
+All 46 planned Selenium test instances passed on both browsers.
+The final regression supersedes earlier interim execution totals.
+
+No unresolved Selenium execution failures remain.
+
+### Remaining Coverage Limitations
+
+- Signed stock adjustment differs from SRS target-count adjustment.
+- Stock movement actor tracking is not verified.
+- Product category and soft-deactivation requirements remain gaps.
+- Receipt and report printing tests verify control availability.
+- Physical mobile devices were not tested.
+- Personal sales history does not establish cross-user isolation.
+- Regression duration is not an application performance benchmark.
+- Passing tests do not establish complete SRS compliance.
+
+===== final-backend-verification-report.md =====
+
+# Final Backend Verification Report
+
+## 1. Overview
+
+After integrating Authentication, User Management, Product Management, Stock Management, Sales, Dashboard and Reports modules, a complete backend verification was performed.
+
+The objective was to verify that all modules work together correctly and that previous integration and security fixes did not introduce regressions.
+
+## 2. Test Execution
+
+Command executed:
+
+```bash
+./mvnw clean verify
+```
+
+Environment:
+- Java 24.0.1
+- Spring Boot 4.2.0
+- MySQL 9.2
+- JUnit 5
+- JaCoCo 0.8.13
+- Maven
+
+## 3. Regression Test Results
+
+| Metric | Result |
+|---|---:|
+| Total Tests | 249 |
+| Passed | 249 |
+| Failures | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Build Status | SUCCESS |
+
+All 249 regression tests passed successfully.
+
+## 4. Code Coverage Results
+
+JaCoCo generated the following coverage results:
+
+| Metric | Covered | Missed | Total | Coverage |
+|---|---:|---:|---:|---:|
+| Instructions | 3230 | 153 | 3383 | 95.48% |
+| Branches | 119 | 37 | 156 | 76.28% |
+| Lines | 804 | 39 | 843 | 95.37% |
+| Complexity | 315 | 41 | 356 | 88.48% |
+| Methods | 268 | 10 | 278 | 96.40% |
+| Classes | 60 | 1 | 61 | 98.36% |
+
+Branch coverage remains an area for further improvement.
+
+## 5. Database Verification
+
+The database integration was verified using MySQL and Flyway.
+
+- Five migrations were successfully validated.
+- Migration V4 created the sales tables.
+- Migration V5 added sales integrity constraints.
+- The database successfully reached schema version 5.
+- Subsequent application tests confirmed that the schema was up to date.
+
+## 6. Integration and Security Fixes
+
+The following changes were integrated and verified:
+
+- Backend integration fixes.
+- Role-based authorization for OWNER, MANAGER and STAFF.
+- Staff access to their own sales details.
+- Standardized API error responses.
+- Authentication and session security improvements.
+- CSRF protection.
+- Product and stock management integration.
+- Sales, Dashboard and Reports integration.
+
+## 7. Build Verification
+
+The following activities completed successfully:
+
+- Java source compilation.
+- Test source compilation.
+- JUnit regression testing.
+- Spring Boot JAR packaging.
+- JaCoCo report generation.
+
+## 8. Conclusion
+
+The integrated backend successfully completed 249 regression tests with zero failures, zero errors and zero skipped tests.
+
+The Maven build completed successfully, and JaCoCo reported 95.48% instruction coverage and 95.37% line coverage.
+
+The backend is ready for the next stage of frontend integration and additional end-to-end testing.
+
+===== requirements-traceability-matrix.md =====
+
+# ISMS - Requirements Traceability Matrix (RTM)
+
+## 1. Purpose
+
+This document maps the functional and non-functional requirements
+of the Inventory and Stock Management System (ISMS) to their
+corresponding test cases.
+
+## 2. Functional Requirements Traceability
+
+| Requirement | Related Test Cases | Coverage Status |
+|---|---|---|
+| FR-01 | E2E-01, E2E-02, E2E-03 | Covered |
+| FR-02 | E2E-05, AUTH-01, AUTH-02, AUTH-03, E2E-09, E2E-24 | Covered |
+| FR-03 | E2E-04 | Covered |
+| FR-04 | USR-01, USR-03, USR-04 | Covered |
+| FR-05 | USR-01, USR-02 | Covered |
+| FR-06 | PRD-01 | Covered |
+| FR-07 | PRD-02 | Covered |
+| FR-08 | PRD-03 | Covered |
+| FR-09 | No direct test mapped | Not verified |
+| FR-10 | PRD-04, PRD-05 | Covered |
+| FR-11 | STK-01 | Covered |
+| FR-12 | STK-02 | Covered |
+| FR-13 | STK-04 | Partially covered |
+| FR-14 | STK-03 | Covered |
+| FR-15 | STK-05 | Partially covered |
+| FR-16 | No direct test mapped | Not verified |
+| FR-17 | E2E-20 | Covered |
+| FR-18 | E2E-20 | Covered |
+| FR-19 | E2E-21 | Covered |
+| FR-20 | No direct test mapped | Not verified |
+| FR-21 | E2E-22 | Partially covered |
+| FR-22 | STK-06, E2E-26 | Partially covered |
+| FR-23 | E2E-25, E2E-26 | Covered |
+| FR-24 | E2E-27, E2E-28 | Covered |
+| FR-25 | No direct test mapped | Not verified |
+| FR-26 | AUTH-03, AUTH-04, E2E-23 | Covered |
+| FR-27 | No direct test mapped | Not verified |
+| FR-28 | No direct test mapped | Not verified |
+
+Note: Requirement descriptions must be checked against the
+original SRS. Coverage status reflects the reviewed test evidence,
+not complete proof of requirement compliance.
+
+## 3. Non-Functional Requirements Traceability
+
+The original SRS contains NFR-01 to NFR-10.
+
+| Requirement | Available Evidence | Status |
+|---|---|---|
+| NFR-01 | No direct mapping established | Pending verification |
+| NFR-02 | No direct mapping established | Pending verification |
+| NFR-03 | No direct mapping established | Pending verification |
+| NFR-04 | No direct mapping established | Pending verification |
+| NFR-05 | No direct mapping established | Pending verification |
+| NFR-06 | No direct mapping established | Pending verification |
+| NFR-07 | No direct mapping established | Pending verification |
+| NFR-08 | No direct mapping established | Pending verification |
+| NFR-09 | No direct mapping established | Pending verification |
+| NFR-10 | No direct mapping established | Pending verification |
+
+Additional available evidence:
+
+- Responsive UI: E2E-29 passed.
+- Cross-browser testing: 46/46 passed in Chrome and Firefox.
+- Backend code coverage: recorded in the quality metrics report.
+- Authentication and session tests: passed.
+- Performance benchmarks and physical mobile testing remain pending.
+
+## 4. Traceability Summary
+
+| Category | Total | Directly Covered | Partially Covered | Not Verified |
+|---|---:|---:|---:|---:|
+| Functional Requirements | 28 | 18 | 4 | 6 |
+| Non-Functional Requirements | 10 | Not established | Not established | 10 |
+
+## 5. Identified Gaps
+
+The following areas require additional verification:
+
+1. FR-09, FR-16, FR-20, FR-25, FR-27 and FR-28.
+2. Stock adjustment using the exact SRS target-count behavior.
+3. Stock movement actor tracking.
+4. Complete receipt and printing behavior.
+5. Product category and soft-deactivation requirements.
+6. All ten NFR mappings against the original SRS.
+7. Performance testing and physical mobile testing.
+
+## 6. Conclusion
+
+The RTM provides traceability between the reviewed functional
+requirements and the available Selenium test cases.
+
+The matrix identifies requirements that are covered, partially
+covered or still require verification.
+
+Further verification is required before claiming complete
+requirements coverage or full SRS compliance.
+
+
+===== test-execution-report.md =====
+
+# ISMS â€“ QA Test Execution Report
+
+## 1. Introduction
+
+This document describes the testing activities performed for the Inventory and Stock Management System (ISMS).
+
+The purpose of testing is to verify the functionality, security, validation, and reliability of the backend user management and authentication modules.
+
+## 2. Testing Environment
+
+| Component | Technology |
+|---|---|
+| Backend | Java Spring Boot |
+| Database | MySQL 9.2 |
+| Build Tool | Maven |
+| Testing Framework | JUnit 5 |
+| Mock Testing | Mockito |
+| API Testing | Spring MockMvc |
+| Code Coverage | JaCoCo 0.8.13 |
+| Authentication | Spring Security |
+| Session Management | HTTP Sessions |
+| IDE | Visual Studio Code |
+
+## 3. Testing Activities
+
+The following testing activities were performed:
+
+- Authentication and login testing
+- User creation and retrieval testing
+- User update and status management testing
+- Password validation testing
+- Username uniqueness testing
+- Session management and revocation testing
+- CSRF protection testing
+- Role-based authorization testing
+- Account activation and deactivation testing
+- Transaction rollback testing
+- Concurrent account update testing
+- REST API integration testing
+- Invalid input and boundary value testing
+- Exception handling testing
+
+## 4. Test Execution Results
+
+The complete backend test suite was executed using Maven.
+
+Command:
+
+`./mvnw clean verify`
+
+| Metric | Result |
+|---|---:|
+| Total tests | 143 |
+| Passed | 143 |
+| Failed | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+| Pass percentage | 100% |
+| Build status | SUCCESS |
+
+## 5. Code Coverage Results
+
+Code coverage was measured using JaCoCo 0.8.13.
+
+| Coverage Metric | Result |
+|---|---:|
+| Instruction Coverage | 91% |
+| Branch Coverage | 74% |
+| Line Coverage | 92% |
+| Method Coverage | 95% |
+| Class Coverage | 95% |
+
+### Package-wise Results
+
+| Package | Instruction Coverage | Branch Coverage |
+|---|---:|---:|
+| User | 86% | 72% |
+| Authentication | 94% | 50% |
+| Security | 97% | 92% |
+| Backend | 37% | N/A |
+| User Exceptions | 100% | N/A |
+| User DTOs | 100% | N/A |
+
+## 6. Testing Observations
+
+- All 143 automated tests passed.
+- No test failures or execution errors were reported.
+- Authentication and authorization functionality was tested.
+- Session management and CSRF protection were verified.
+- User management validation and business rules were tested.
+- JaCoCo reported 91% overall instruction coverage.
+- Branch coverage was 74%, indicating some conditional paths remain untested.
+
+## 7. Conclusion
+
+The backend user management and authentication modules successfully passed the executed automated test suite.
+
+The testing results indicate that the implemented functionality is working as expected under the tested scenarios.
+
+Further testing can improve branch coverage and verify additional edge cases.
+
+The generated JaCoCo report is available at:
+
+`backend/target/site/jacoco/index.html`
+
+===== sales-dashboard-reports-test-report.md =====
+
+# Sales, Dashboard and Reports â€” Backend QA Record
+
+Scope: integrated ISMS backend, including the existing authentication, user, product and stock modules. The reviewed branch was `feature/sales-dashboard-reports` with merged main snapshot `aef7c8d`.
+
+## Observed test evidence
+
+The developer's local `mvnw.cmd clean verify` log on 28 November 2026 showed Java 21 compilation, a successful MySQL 8.0.46 connection and Flyway migrations V1â€“V4 applied in order to the isolated `isms_integration_db`. The following test-class results were present before the supplied log ended:
+
+| Test class | Tests passed | Failures | Errors | Skipped |
+|---|---:|---:|---:|---:|
+| SaleServiceTest | 5 | 0 | 0 | 0 |
+| SaleDatabaseIntegrationTest | 1 | 0 | 0 | 0 |
+| DashboardServiceTest | 2 | 0 | 0 | 0 |
+| ReportServiceTest | 3 | 0 | 0 | 0 |
+| InventoryReportServiceTest | 2 | 0 | 0 | 0 |
+| **Total within assigned modules** | **13** | **0** | **0** | **0** |
+
+The database integration test checks a persisted sale, duplicate item consolidation, authenticated seller lookup, stock deduction, stock movement history, overselling rejection and transaction rollback. The supplied regression log ends during UserApiIntegrationTest, so the complete suite status and coverage percentages are not yet recorded.
+
+## Final verification additions (execution pending)
+
+| Test / change | Expected result |
+|---|---|
+| SalesApiIntegrationTest.anonymousAccessIsForbidden | Anonymous reads and sale creation return 403 |
+| SalesApiIntegrationTest.authenticatedPostRequiresCsrfAndValidItems | Missing CSRF returns 403; zero quantity returns 400; no sale written |
+| SalesApiIntegrationTest.staffSaleUsesAuthenticatedSellerAndUpdatesSharedData | HTTP 201, server-calculated total and seller, stock deduction, readable sale and current report/dashboard data |
+| SalesApiIntegrationTest.managerCanReadReportsButInvalidDatesAndUnknownSaleAreRejected | Valid inventory report 200, invalid dates 400, unknown sale 404 |
+| V5 migration | Seller and product references enforced by foreign keys; V1â€“V4 unchanged |
+
+Run `mvnw.cmd clean verify` with `DB_URL` pointing to the dedicated integration database, and inspect `target/surefire-reports` and `target/site/jacoco/index.html`. Record the actual final totals and coverage before opening a PR. V5 assumes existing sales rows have valid seller and product IDs. Do not remove orphan data automatically if the migration fails.
+
+## Integration decisions and open risks
+
+- Existing SecurityConfig requires authentication for sales, dashboard and reports, and CSRF for state-changing requests. This update does not change role-specific authorization; the team must approve a module-level access matrix (OWNER, MANAGER, STAFF) before release.
+- ProductService.updateProduct currently loads a product without a pessimistic lock and later saves metadata. Concurrent stock changes may be overwritten by a stale entity, depending on transaction timing and ORM update behavior. This is a source-review risk, not an executed failure. Product/stock owner should reproduce and coordinate a locking or optimistic-versioning fix with regression coverage.
+- V5 is the next migration in the reviewed snapshot; confirm that the team has not assigned the same version on another branch. Product and user references are restricted on deletion to preserve history. Existing product deletion protection for stock history remains unchanged.
+- Frontend integration, user acceptance testing, final full regression and coverage results remain pending.
+
+## Final Regression Results - 28 November 2026
+
+- Combined backend tests: 221
+- Passed: 221
+- Failures: 0
+- Errors: 0
+- Skipped: 0
+- Sales, Dashboard and Reports tests: 17/17 passed
+- Java version: 21
+- Maven build: SUCCESS
+- JaCoCo report: Generated
+- Frontend: Pending
+
+These results supersede the earlier pending test status.
+Role permissions, migration coordination and concurrency
+risks remain subject to team review before merging.
+
+## Requirements Compliance Review
+
+### Verified Requirements
+- Atomic multi-product sales
+- Transaction rollback
+- Concurrent sales protection
+- Historical sale price preservation
+- Staff sales ownership
+- Dashboard and reports authorization
+- Inclusive report dates
+- Invalid date range validation
+
+### Regression Results
+- Total tests: 246
+- Passed: 246
+- Failures: 0
+- Errors: 0
+- Skipped: 0
+- Build: SUCCESS
+- JaCoCo report: Generated
+
+### Pending Team Dependencies
+- Product active/inactive validation
+- Inactive product exclusion from low-stock results
+- Stock movement actor ID
+- Structured sale reference
+- Staff own sale details authorization
+
+Final compliance approval remains pending.
